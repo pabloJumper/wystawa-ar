@@ -3,7 +3,8 @@
 //  Po zmianie: git add -A  →  git commit -m "..."  →  git push
 //
 //  Do testów na telefonie bez zmiany pliku można dopisać do adresu:
-//    ar.html?p=tygrys&cf=0.0001&beta=100&kamera=1080
+//    ar.html?p=tygrys&cf=0.0001&beta=100&kamera=1080&gestosc=1
+//  Licznik klatek (renderowanie i śledzenie) do porównań: ar.html?p=tygrys&stats=1
 //  Wartości z adresu mają pierwszeństwo przed tymi poniżej.
 // =====================================================================
 
@@ -16,6 +17,12 @@ window.USTAWIENIA_AR = {
 
   // Ciągły autofokus (true / false).
   autofokus: true,
+
+  // Gęstość renderowania modelu (maksymalny mnożnik pikseli ekranu).
+  // Telefony mają ekran 2–3×; renderowanie w pełnej gęstości zabiera GPU trackerowi.
+  //   Mniejsza = płynniejsze śledzenie, trochę mniej ostre krawędzie modelu.
+  //   Przykłady: 1, 1.5, 2   (obraz z kamery zawsze jest w pełnej ostrości)
+  gestosc: 1.5,
 
   // ---------- WYGŁADZANIE RUCHU MODELU ----------
   // cf — wygładzanie, gdy telefon stoi.

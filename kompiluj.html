@@ -13,6 +13,9 @@
   <h1>Kompilator znaczników (.mind)</h1>
   <p>Wybierz obrazek znacznika (PNG/JPG). Po kompilacji pobierze się plik <code>znacznik.mind</code> —
      wrzuć go do folderu pracy, obok <code>znacznik.png</code>.</p>
+  <p><label><input type="checkbox" id="fragmenty" checked> dodaj ćwiartki rzutu jako osobne znaczniki (zalecane)</label><br>
+     <small>Z bliska, gdy cały rzut nie mieści się w kadrze, model trzyma się ćwiartki i nie znika.
+     Kompilacja trwa kilka razy dłużej, a plik .mind jest większy.</small></p>
   <input type="file" id="plik" accept="image/*">
   <p id="postep"></p>
   <p id="wynik"></p>
@@ -29,15 +32,28 @@
 
   <script type="module">
     import { Compiler } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
+    import { FRAGMENTY } from './wspolne.js';
 
-    // Zwraca bajty pliku .mind dla podanego adresu/obrazka
-    async function kompiluj(src, onProgress) {
+    // Wycinek obrazka (FRAGMENTY w wspolne.js) jako osobny obraz do kompilacji
+    function wytnij(img, fr) {
+      const c = document.createElement('canvas');
+      const W = img.naturalWidth, H = img.naturalHeight;
+      c.width = Math.round(W * fr.f); c.height = Math.round(H * fr.f);
+      c.getContext('2d').drawImage(img, Math.round(W * fr.x), Math.round(H * fr.y), c.width, c.height, 0, 0, c.width, c.height);
+      return c;
+    }
+
+    // Zwraca bajty pliku .mind dla podanego adresu/obrazka.
+    // Znacznik 0 to zawsze cały rzut; z fragmentami dochodzą ćwiartki (kolejność jak w FRAGMENTY).
+    async function kompiluj(src, onProgress, zFragmentami = document.getElementById('fragmenty').checked) {
       const img = new Image();
       img.src = src;
       await img.decode();
+      const obrazy = [img, ...(zFragmentami ? FRAGMENTY.slice(1).map((fr) => wytnij(img, fr)) : [])];
       const compiler = new Compiler();
-      const lista = await compiler.compileImageTargets([img], onProgress);
+      const lista = await compiler.compileImageTargets(obrazy, onProgress);
       window.ostatniRaport = raport(lista[0]);
+      window.ostatniRaport.fragmenty = lista.slice(1).map(raport);
       pokaz(img, lista[0]);
       return compiler.exportData();
     }
@@ -67,7 +83,10 @@
       }
       document.getElementById('wynik').innerHTML =
         `Ocena znacznika: <b>${r.ocena}</b> — punkty rozpoznawania: ${r.dopasowanie}, punkty śledzenia: ${r.sledzenie}. ` +
-        `Zielone kropki pokazują miejsca, które telefon rozpoznaje. Obszary bez kropek warto wypełnić detalem.`;
+        `Zielone kropki pokazują miejsca, które telefon rozpoznaje. Obszary bez kropek warto wypełnić detalem.` +
+        (r.fragmenty.length ? `<br>Ćwiartki (lewa górna, prawa górna, lewa dolna, prawa dolna): ` +
+          r.fragmenty.map((f) => `<b>${f.ocena}</b> (${f.dopasowanie}/${f.sledzenie})`).join(', ') +
+          `. Słaba ćwiartka po prostu rzadziej przejmie śledzenie z bliska.` : '');
       pokaz128(d.trackingData[d.trackingData.length - 1]);
     }
 

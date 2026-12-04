@@ -17,6 +17,7 @@
         kamera: liczba('kamera'), autofokus: u.autofokus, cf: liczba('cf'), beta: liczba('beta'),
         klatkiDoPokazania: u.klatkiDoPokazania, klatkiDoUkrycia: u.klatkiDoUkrycia,
         slonceKierunek: u.slonceKierunek, slonceJasnosc: u.slonceJasnosc, swiatloOtoczenia: u.swiatloOtoczenia,
+        gestosc: liczba('gestosc'), stats: q.has('stats'),
       };
     })();
 
@@ -43,12 +44,20 @@
             background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
     #info b { font-size: 16px; }
     #info a { color: #fff; }
+    #zatrzymaj { position: fixed; right: 16px; bottom: 76px; z-index: 11; padding: 12px 18px; font: 600 16px system-ui, sans-serif;
+                 border: 0; border-radius: 24px; background: #fff; color: #222; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+    #zatrzymaj[hidden], #pomoc-gesty[hidden] { display: none; }
+    #pomoc-gesty { position: fixed; left: 0; right: 0; top: 12px; z-index: 11; text-align: center; color: #fff; font-size: 13px;
+                   text-shadow: 0 1px 3px #000; pointer-events: none; }
   </style>
 </head>
 <body>
   <div id="info">Ładowanie…</div>
+  <button id="zatrzymaj" hidden>Zatrzymaj</button>
+  <div id="pomoc-gesty" hidden>Przeciągnij, aby obrócić · dwa palce, aby przybliżyć</div>
   <script type="module">
-    import { wczytajPrace, znajdzPrace, htmlModelu, DEKODERY } from './wspolne.js';
+    import { wczytajPrace, znajdzPrace, htmlModelu, DEKODERY, FRAGMENTY } from './wspolne.js';
+    import './ar.js';
 
     const info = document.getElementById('info');
     try {
@@ -62,7 +71,8 @@
 
       document.body.insertAdjacentHTML('beforeend', `
         <a-scene mindar-image="imageTargetSrc: ${praca.mind}; filterMinCF: ${ar.cf}; filterBeta: ${ar.beta}; warmupTolerance: ${ar.klatkiDoPokazania}; missTolerance: ${ar.klatkiDoUkrycia}"
-                 renderer="colorManagement: true; antialias: true"
+                 renderer="colorManagement: true; antialias: false; maxCanvasWidth: -1; maxCanvasHeight: -1"
+                 gestosc-ekranu="${ar.gestosc}" ar-sterowanie="model: #model" ${ar.stats ? 'stats licznik-sledzenia' : ''}
                  color-space="sRGB" vr-mode-ui="enabled: false"
                  device-orientation-permission-ui="enabled: false"
                  light="defaultLightsEnabled: false" ${DEKODERY}>
@@ -70,9 +80,10 @@
           <!-- Światła poza znacznikiem: stałe względem telefonu, model obraca się pod nimi razem z kartką -->
           <a-entity light="type: ambient; intensity: ${ar.swiatloOtoczenia}"></a-entity>
           <a-entity light="type: directional; intensity: ${ar.slonceJasnosc}" position="${ar.slonceKierunek.join(' ')}"></a-entity>
-          <a-entity mindar-image-target="targetIndex: 0">
-            ${htmlModelu(praca)}
-          </a-entity>
+          <!-- Kotwice: 0 = cały rzut, dalej wycinki (wspolne.js → FRAGMENTY). Starsze pliki .mind mają tylko 0. -->
+          ${FRAGMENTY.map((_, i) => `<a-entity mindar-image-target="targetIndex: ${i}"></a-entity>`).join('')}
+          <!-- Jeden model, przenoszony do kotwicy, która jest właśnie śledzona -->
+          <a-entity id="model">${htmlModelu(praca, 'lekkie-materialy')}</a-entity>
         </a-scene>`);
     } catch (e) {
       info.textContent = 'Błąd: ' + e.message;

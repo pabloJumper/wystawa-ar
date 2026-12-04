@@ -53,3 +53,25 @@ export const DEKODERY = 'gltf-model="dracoDecoderPath: https://www.gstatic.com/d
 export const SWIATLA = `
   <a-entity light="type: hemisphere; color: #ffffff; groundColor: #8a7f70; intensity: 1.2"></a-entity>
   <a-entity light="type: directional; intensity: 1.6" position="0.6 -0.8 1.5"></a-entity>`;
+
+/*
+  FRAGMENTY ZNACZNIKA — jeden plik .mind zawiera cały rzut i jego wycinki.
+  Z daleka śledzony jest cały rzut, z bliska (gdy rzut nie mieści się w kadrze) przejmuje wycinek.
+  x, y — lewy górny róg wycinka, f — bok wycinka; jako ułamek szerokości i wysokości obrazka.
+  Ćwiartki zachodzą na siebie (f = 0.6), żeby przy środku rzutu zawsze jakaś mieściła się w kadrze.
+  Kolejność musi być taka sama przy kompilacji (kompiluj.html) i w AR (ar.js).
+*/
+export const FRAGMENTY = [
+  { x: 0, y: 0, f: 1 },
+  { x: 0, y: 0, f: 0.6 }, { x: 0.4, y: 0, f: 0.6 },
+  { x: 0, y: 0.4, f: 0.6 }, { x: 0.4, y: 0.4, f: 0.6 },
+];
+
+// Położenie modelu w układzie wycinka. proporcja = wysokość / szerokość całego znacznika.
+// Środek wycinka (ux, uy) w szerokościach całego rzutu, oś Y w górę (odwrotnie niż w obrazku):
+// model dostaje skalę 1/f i przesunięcie −(ux, uy)/f.
+export function transformacjaFragmentu(fr, proporcja = 1) {
+  const ux = fr.x + fr.f / 2 - 0.5;
+  const uy = (0.5 - (fr.y + fr.f / 2)) * proporcja;
+  return { skala: 1 / fr.f, x: -ux / fr.f, y: -uy / fr.f };
+}

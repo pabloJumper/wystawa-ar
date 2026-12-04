@@ -174,7 +174,8 @@ Po dodaniu pracy przez prowadzącego:
 
 1. Utwórz folder `prace/<nazwa>/` i wrzuć `model.glb` oraz `znacznik.png`.
 2. Otwórz `kompiluj.html` na stronie wystawy, wybierz `znacznik.png`
-   i zapisz pobrany plik jako `prace/<nazwa>/znacznik.mind`.
+   i zapisz pobrany plik jako `prace/<nazwa>/znacznik.mind`. Zostaw zaznaczone **ćwiartki rzutu** —
+   wtedy plik zawiera też 4 wycinki rzutu i model nie znika, gdy ktoś podejdzie blisko kartki.
 3. Dopisz pracę w `prace.json`: `szerokoscZnacznika` = bok kwadratu w metrach;
    `srodekZnacznika` i `obrot` zostaw jako `[0, 0]` i `0`.
 4. Wyślij zmiany:
@@ -194,6 +195,11 @@ Do adresu `ar.html?p=<nazwa>` można dopisać parametry:
 | `&kamera=480` / `720` / `1080` | 720 | rozdzielczość kamery — wyższa ostrzejsza, ale wolniejsze śledzenie |
 | `&cf=0.0005` | 0.001 | mniejsza wartość = mniej drgań modelu |
 | `&beta=500` | 1000 | większa wartość = mniejsze opóźnienie przy szybkim ruchu |
+| `&gestosc=1` / `2` | 1.5 | gęstość renderowania modelu — mniejsza odciąża telefon i poprawia śledzenie |
+| `&stats=1` | — | licznik klatek: renderowanie (lewy górny róg) i śledzenie (prawy górny róg) |
 
-Np. `ar.html?p=tygrys&kamera=480&cf=0.0005`. Gdy znajdziesz najlepsze ustawienia,
+Np. `ar.html?p=tygrys&kamera=480&cf=0.0005`.
+
+Przycisk **Zatrzymaj** (pojawia się, gdy widać model) zamraża obraz z kamery; wtedy model można
+obracać palcem i przybliżać dwoma palcami. **Wznów** wraca do śledzenia. Gdy znajdziesz najlepsze ustawienia,
 wpisz je na stałe w pliku **`ustawienia.js`** — są tam wszystkie parametry AR z opisami.
