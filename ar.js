@@ -4,7 +4,7 @@ import { FRAGMENTY, transformacjaFragmentu } from './wspolne.js';
 
 const THREE = AFRAME.THREE;
 // Zmieniaj przy każdej zmianie — widać ją w ar.html?...&stats=1, więc wiadomo, czy telefon nie trzyma starej wersji
-export const WERSJA = '2026-12-05d';
+export const WERSJA = '2026-12-05e';
 
 // Gęstość płótna: A-Frame renderuje w natywnej gęstości ekranu (na telefonie 3×, przycięte do 1920 px),
 // czyli kilka razy więcej pikseli, niż widać. Ograniczenie zostawia GPU dla trackera.
@@ -53,7 +53,9 @@ class Zyroskop {
     if (!wlaczony || !window.DeviceOrientationEvent) return;
     window.addEventListener('deviceorientation', (e) => {
       if (e.alpha === null || e.beta === null) return;
-      const t = e.timeStamp || performance.now();
+      // Czas odbioru, nie e.timeStamp — Safari bywa niezgodny z performance.now()
+      const t = performance.now();
+      if (window.DIAG) window.DIAG.zyro.push([+t.toFixed(1), e.timeStamp, e.alpha, e.beta, e.gamma, (screen.orientation && screen.orientation.angle) ?? window.orientation]);
       this.historia.push({ t, q: this.orientacja(e) });
       while (this.historia.length > 2 && t - this.historia[0].t > 2000) this.historia.shift();
       if (!this.aktywny) { this.aktywny = true; document.getElementById('zgoda-zyro')?.remove(); }
@@ -189,6 +191,8 @@ AFRAME.registerComponent('ar-sterowanie', {
       const qPomiaru = new THREE.Quaternion();
       pomiar.decompose(new THREE.Vector3(), qPomiaru, new THREE.Vector3());   // macierz ma też skalę
       zyro.kalibruj(czasPomiaru, qPomiaru);
+      if (window.DIAG) window.DIAG.pomiary.push([+czasPomiaru.toFixed(1), +teraz.toFixed(1), akt, fuzja,
+        [...this.kotwice[akt].object3D.matrix.elements].map((v) => +v.toFixed(4))]);
       const qKlatki = zyro.w(czasPomiaru - zyro.opoznienie);   // orientacja telefonu, gdy klatka była nagrana
       if (fuzja && this.widoczny && this.fuzjaPoprzednio) {
         const przewidziana = this.mRef.clone().premultiply(new THREE.Matrix4().makeRotationFromQuaternion(Zyroskop.obrot(this.qRef, qKlatki)));
@@ -347,6 +351,7 @@ AFRAME.registerComponent('licznik-sledzenia', {
     // Na dole, nad przyciskiem Zatrzymaj — u góry zasłaniał go panel „Framerate” z A-Frame
     el.style.cssText = 'position:fixed;left:0;right:0;bottom:calc(var(--wys-info, 64px) + 72px);z-index:12;padding:4px 8px;background:rgba(0,0,0,.6);color:#0f0;font:12px monospace';
     document.body.appendChild(el);
+    this.przyciskDiagnostyki();
     this.el.addEventListener('arReady', () => {
       const c = this.el.systems['mindar-image-system'].controller;
       const oryginal = c.onUpdate;
@@ -363,5 +368,40 @@ AFRAME.registerComponent('licznik-sledzenia', {
         oryginal(d);
       };
     });
+  },
+
+  // „Zapisz dane”: 20 s surowych pomiarów trackera i żyroskopu do pliku JSON (do analizy strojenia)
+  przyciskDiagnostyki() {
+    const b = document.createElement('button');
+    b.textContent = 'Zapisz dane (20 s)';
+    b.style.cssText = 'position:fixed;left:8px;bottom:calc(var(--wys-info, 64px) + 104px);z-index:12;padding:8px 12px;font:600 13px system-ui;border:0;border-radius:16px;background:#0f0;color:#000';
+    document.body.appendChild(b);
+    b.onclick = () => {
+      if (window.DIAG) return;
+      const sys = this.el.systems['mindar-image-system'], c = sys.controller;
+      const k = this.el.components['ar-sterowanie'];
+      window.DIAG = { wersja: WERSJA, start: performance.now(), ua: navigator.userAgent, adres: location.search,
+        ekran: [innerWidth, innerHeight, devicePixelRatio], wideo: sys.video ? [sys.video.videoWidth, sys.video.videoHeight] : null,
+        ustawienia: k.data && { zyroskop: k.data.zyroskop, zaufanie: k.data.zaufanie, trzymaj: k.data.trzymaj },
+        znaczniki: c && c.markerDimensions, zyro: [], pomiary: [] };
+      let s = 20;
+      const odlicz = setInterval(() => {
+        b.textContent = `Nagrywanie… ${--s} s (ruszaj telefonem)`;
+        if (s > 0) return;
+        clearInterval(odlicz);
+        const d = window.DIAG; window.DIAG = null;
+        const z = k.zyro; d.kalibracja = { zgodnosc: z.zgodnosc, opoznienie: z.opoznienie, niezgodny: z.niezgodny, probki: z.probki };
+        const plik = new File([JSON.stringify(d)], `diagnostyka-${Date.now()}.json`, { type: 'application/json' });
+        // Udostępnianie wymaga świeżego stuknięcia, więc drugi przycisk
+        b.textContent = 'Gotowe — stuknij, aby wysłać plik';
+        const nagraj = b.onclick;
+        b.onclick = () => {
+          if (navigator.canShare && navigator.canShare({ files: [plik] })) navigator.share({ files: [plik] }).catch(() => {});
+          else { const a = document.createElement('a'); a.href = URL.createObjectURL(plik); a.download = plik.name; a.click(); }
+          b.textContent = 'Zapisz dane (20 s)'; b.onclick = nagraj;
+        };
+      }, 1000);
+      b.textContent = `Nagrywanie… ${s} s (ruszaj telefonem)`;
+    };
   },
 });
