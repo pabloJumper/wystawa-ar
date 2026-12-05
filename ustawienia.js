@@ -40,6 +40,9 @@ window.USTAWIENIA_AR = {
   // Fuzja z żyroskopem telefonu: obrót telefonu bierzemy z czujników (szybko i gładko),
   // a tracker tylko poprawia pozycję. Mniej drgań, a po zgubieniu znacznika (np. pod ostrym
   // kątem) model przez chwilę trzyma się kartki. Na iPhonie trzeba raz stuknąć ekran (zgoda na czujniki).
+  // Opóźnienie kamery względem czujników kalibruje się samo podczas ruchu telefonu; jeśli czujniki
+  // nie zgadzają się z trackerem, fuzja sama się wyłącza (widać to w ar.html?...&stats=1 → „żyro”).
+  // Gdy żyroskop działa, wygładzanie cf/beta poniżej jest pomijane (fuzja wygładza sama).
   zyroskop: true,
 
   // Jak mocno każdy pomiar trackera poprawia pozycję modelu (0.05–1).
