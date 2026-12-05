@@ -4,7 +4,7 @@ import { FRAGMENTY, transformacjaFragmentu } from './wspolne.js';
 
 const THREE = AFRAME.THREE;
 // Zmieniaj przy każdej zmianie — widać ją w ar.html?...&stats=1, więc wiadomo, czy telefon nie trzyma starej wersji
-export const WERSJA = '2026-12-05e';
+export const WERSJA = '2026-12-05f';
 
 // Gęstość płótna: A-Frame renderuje w natywnej gęstości ekranu (na telefonie 3×, przycięte do 1920 px),
 // czyli kilka razy więcej pikseli, niż widać. Ograniczenie zostawia GPU dla trackera.
@@ -37,19 +37,79 @@ AFRAME.registerComponent('lekkie-materialy', {
   },
 });
 
+// Kąt widzenia kamery. MindAR zakłada 45°, a telefony mają ok. 60–70° (dłuższy bok obrazu).
+// Zły kąt przekrzywia pozę: tracker myli pochylenie kartki, więc model „stoi pod kątem”.
+// Liczone z nagrania z iPhone'a: najlepiej pasuje ok. 63°. Ustawienie: fovKamery / &fov=.
+(() => {
+  const C = window.MINDAR && window.MINDAR.IMAGE && window.MINDAR.IMAGE.Controller;
+  const fov = window.AR && window.AR.fovKamery;
+  if (!C || !fov) return;
+  const org = C.prototype.getProjectionMatrix;
+  // Wywoływane przez MindAR przed załadowaniem znaczników, więc tracker dostaje już poprawiony kąt
+  C.prototype.getProjectionMatrix = function () {
+    if (!this.fovPoprawiony) {
+      this.fovPoprawiony = true;
+      const f = (Math.max(this.inputWidth, this.inputHeight) / 2) / Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      this.projectionTransform = [[f, 0, this.inputWidth / 2], [0, f, this.inputHeight / 2], [0, 0, 1]];
+      this.projectionMatrix = this._glProjectionMatrix({ projectionTransform: this.projectionTransform,
+        width: this.inputWidth, height: this.inputHeight, near: 10, far: 100000 });
+    }
+    return org.call(this);
+  };
+})();
+
+// Poza kartki z pochyleniem narzuconym z czujników (n — normalna kartki w układzie kamery).
+// Tracker dobrze wie, gdzie kartka jest NA OBRAZIE, a słabo — jak jest pochylona. Bierzemy więc
+// promienie przez rogi i środek znacznika z pozy trackera, przecinamy je płaszczyzną o normalnej n
+// i dopasowujemy na niej położenie, obrót i skalę znacznika (dopasowanie podobieństwa 2D).
+function korektaPochylenia(M, n, proporcja) {
+  const S = new THREE.Vector3().setFromMatrixColumn(M, 0).length();   // szerokość znacznika w jednostkach kamery
+  if (n.dot(new THREE.Vector3().setFromMatrixPosition(M)) > 0) n = n.clone().negate();   // normalna w stronę kamery
+  const h = proporcja / 2;
+  const m = [[-0.5, -h], [0.5, -h], [0.5, h], [-0.5, h], [0, 0]];
+  let u = new THREE.Vector3(0, 1, 0).cross(n);
+  if (u.lengthSq() < 1e-6) u = new THREE.Vector3(1, 0, 0).cross(n);
+  u.normalize();
+  const v = n.clone().cross(u);
+  const A = [];
+  for (const [x, y] of m) {
+    const X = new THREE.Vector3(x, y, 0).applyMatrix4(M);
+    const d = n.dot(X);
+    if (d >= 0) return null;                                            // płaszczyzna za kamerą — pomijamy
+    X.multiplyScalar(-1 / d);                                           // punkt na płaszczyźnie n·X = −1
+    A.push([X.dot(u), X.dot(v)]);
+  }
+  const mc = [0, 0], ac = [0, 0];
+  m.forEach((q, i) => { mc[0] += q[0] / 5; mc[1] += q[1] / 5; ac[0] += A[i][0] / 5; ac[1] += A[i][1] / 5; });
+  let a = 0, b = 0, mian = 0;
+  m.forEach((q, i) => {
+    const mx = q[0] - mc[0], my = q[1] - mc[1], ax = A[i][0] - ac[0], ay = A[i][1] - ac[1];
+    a += mx * ax + my * ay; b += mx * ay - my * ax; mian += mx * mx + my * my;
+  });
+  const s = Math.hypot(a, b) / mian, th = Math.atan2(b, a), cs = Math.cos(th), sn = Math.sin(th);
+  const cx = ac[0] - s * (cs * mc[0] - sn * mc[1]), cy = ac[1] - s * (sn * mc[0] + cs * mc[1]);
+  const odl = S / s;
+  const ex = u.clone().multiplyScalar(cs).addScaledVector(v, sn);
+  const ey = u.clone().multiplyScalar(-sn).addScaledVector(v, cs);
+  const t = u.clone().multiplyScalar(cx).addScaledVector(v, cy).sub(n).multiplyScalar(odl);
+  return new THREE.Matrix4().makeBasis(ex.multiplyScalar(S), ey.multiplyScalar(S), n.clone().multiplyScalar(S)).setPosition(t);
+}
+
 // Orientacja telefonu z czujników (deviceorientation, jak w DeviceOrientationControls z three.js).
-// Trzymamy historię z ostatnich 2 s, bo obraz z kamery (i pomiar trackera) jest spóźniony względem
-// czujników — porównujemy więc pomiar z orientacją telefonu z chwili, gdy klatka była nagrana.
-// Opóźnienie kamery i zgodność osi kalibrują się same z ruchu telefonu (kalibruj()).
-const OPOZNIENIA = [0, 25, 50, 75, 100, 125, 150, 200, 250];  // ms — kandydaci na opóźnienie kamery
+// Dwa zastosowania:
+//  1. Pochylenie kartki: tracker MindAR słabo wyznacza pochylenie (w nagraniu z iPhone'a mylił się
+//     średnio o ~11°, czasem o 30°), a czujniki znają kierunek pionu dokładnie. Kartka leży nieruchomo,
+//     więc z wielu pomiarów wyznaczamy jej normalną w świecie i podmieniamy pochylenie w pozie trackera.
+//  2. Obrót telefonu między pomiarami trackera (gładszy ruch, model zostaje chwilę po zgubieniu znacznika).
+// Historia z 2 s, bo klatka z kamery jest spóźniona względem czujników (opoznienie).
 class Zyroskop {
   constructor(wlaczony) {
     this.aktywny = false;      // przychodzą dane z czujników
     this.niezgodny = false;    // czujniki nie zgadzają się z trackerem — fuzja wyłączona
-    this.opoznienie = 50;      // ms, poprawiane przez kalibruj()
+    this.opoznienie = 60;      // ms — klatka z kamery względem czujników
     this.historia = [];        // { t, q }
-    this.pomiary = [];         // { t, q } — obroty z trackera do kalibracji
-    this.bledy = OPOZNIENIA.map(() => 0); this.obrot = 0; this.probki = 0;
+    this.normalne = [];        // normalne kartki w świecie z kolejnych pomiarów
+    this.normalna = null;      // wyznaczona normalna kartki w świecie
     if (!wlaczony || !window.DeviceOrientationEvent) return;
     window.addEventListener('deviceorientation', (e) => {
       if (e.alpha === null || e.beta === null) return;
@@ -101,32 +161,21 @@ class Zyroskop {
   // Obrót punktów w układzie kamery między orientacjami qa → qb (punkt stały w świecie: p = q⁻¹·p_świat)
   static obrot(qa, qb) { return qb.clone().invert().multiply(qa); }
 
-  // Kalibracja z par pomiarów trackera: obrót kartki widziany przez tracker musi się zgadzać
-  // z obrotem telefonu z czujników. Wybieramy opóźnienie, przy którym zgadza się najlepiej;
-  // jeśli nie zgadza się wcale (np. złe osie w danej przeglądarce), wyłączamy fuzję.
-  kalibruj(t, qPomiaru) {
-    this.pomiary.push({ t, q: qPomiaru.clone() });
-    while (this.pomiary.length && t - this.pomiary[0].t > 600) this.pomiary.shift();
-    const a = this.pomiary.find((p) => t - p.t >= 150);
-    if (!a || !this.aktywny) return;
-    const sledzony = qPomiaru.clone().multiply(a.q.clone().invert());   // Q_b · Q_a⁻¹
-    const katSled = 2 * Math.acos(Math.min(1, Math.abs(sledzony.w)));
-    if (katSled < THREE.MathUtils.degToRad(3)) return;                  // za mały ruch, nic nie wnosi
-    const zanik = 0.9;
-    OPOZNIENIA.forEach((L, i) => {
-      const zyro = Zyroskop.obrot(this.w(a.t - L), this.w(t - L));
-      this.bledy[i] = this.bledy[i] * zanik + zyro.angleTo(sledzony);
-    });
-    this.obrot = this.obrot * zanik + katSled;
-    this.probki++;
-    this.pomiary = this.pomiary.filter((p) => p.t > a.t);               // pary się nie nakładają
-    if (this.probki < 8) return;
-    let najl = 0;
-    this.bledy.forEach((b, i) => { if (b < this.bledy[najl]) najl = i; });
-    this.opoznienie = OPOZNIENIA[najl];
-    this.zgodnosc = 1 - this.bledy[najl] / this.obrot;                  // 1 = idealnie, 0 = brak związku
-    if (this.zgodnosc < 0.4) this.niezgodny = true;
-    else if (this.zgodnosc > 0.6) this.niezgodny = false;
+  // Normalna kartki w świecie: mediana z ostatnich pomiarów. Kartka prawie pozioma (stół) → dokładnie pion.
+  // Duży rozrzut oznacza, że czujniki nie pasują do obrazu (np. inne osie w przeglądarce) → fuzja wyłączona.
+  dodajNormalna(nSwiat) {
+    this.normalne.push(nSwiat);
+    if (this.normalne.length > 150) this.normalne.shift();
+    if (this.normalne.length < 15) return;
+    const med = (k) => { const a = this.normalne.map((n) => n[k]).sort((x, y) => x - y); return a[a.length >> 1]; };
+    const m = new THREE.Vector3(med('x'), med('y'), med('z')).normalize();
+    const odch = this.normalne.map((n) => n.angleTo(m)).sort((x, y) => x - y);
+    this.rozrzut = THREE.MathUtils.radToDeg(odch[odch.length >> 1]);
+    const pion = new THREE.Vector3(0, 1, 0);
+    this.pochylenie = THREE.MathUtils.radToDeg(m.angleTo(pion));
+    this.normalna = this.pochylenie < 15 ? pion : m;
+    if (this.rozrzut > 30) this.niezgodny = true;
+    else if (this.rozrzut < 20) this.niezgodny = false;
   }
 }
 
@@ -187,13 +236,21 @@ AFRAME.registerComponent('ar-sterowanie', {
     const teraz = performance.now();
 
     if (czasPomiaru) {
-      const pomiar = this.kotwice[akt].object3D.matrix.clone().multiply(this.fragment);
-      const qPomiaru = new THREE.Quaternion();
-      pomiar.decompose(new THREE.Vector3(), qPomiaru, new THREE.Vector3());   // macierz ma też skalę
-      zyro.kalibruj(czasPomiaru, qPomiaru);
-      if (window.DIAG) window.DIAG.pomiary.push([+czasPomiaru.toFixed(1), +teraz.toFixed(1), akt, fuzja,
-        [...this.kotwice[akt].object3D.matrix.elements].map((v) => +v.toFixed(4))]);
       const qKlatki = zyro.w(czasPomiaru - zyro.opoznienie);   // orientacja telefonu, gdy klatka była nagrana
+      let kotwica = this.kotwice[akt].object3D.matrix.clone();
+      if (window.DIAG) window.DIAG.pomiary.push([+czasPomiaru.toFixed(1), +teraz.toFixed(1), akt, fuzja,
+        [...kotwica.elements].map((v) => +v.toFixed(4))]);
+      const [w, h] = c.markerDimensions[akt];
+      // Normalna kartki według trackera (prostopadła do osi X i Y znacznika)
+      const kx = new THREE.Vector3().setFromMatrixColumn(kotwica, 0), ky = new THREE.Vector3().setFromMatrixColumn(kotwica, 1);
+      let n = kx.cross(ky).normalize();
+      if (zyro.aktywny) zyro.dodajNormalna(n.clone().applyQuaternion(qKlatki));
+      // Z żyroskopem: pochylenie kartki z czujników zamiast z trackera
+      if (fuzja && zyro.normalna) n = zyro.normalna.clone().applyQuaternion(qKlatki.clone().invert());
+      // Zawsze sztywna poza: wygładzanie MindAR uśrednia elementy macierzy osobno, przez co model
+      // bywa ścięty (osie znacznika nieprostopadłe, różna skala X i Y) — wygląda na przekrzywiony.
+      kotwica = korektaPochylenia(kotwica, n, h / w) || kotwica;
+      const pomiar = kotwica.multiply(this.fragment);
       if (fuzja && this.widoczny && this.fuzjaPoprzednio) {
         const przewidziana = this.mRef.clone().premultiply(new THREE.Matrix4().makeRotationFromQuaternion(Zyroskop.obrot(this.qRef, qKlatki)));
         this.mRef = this.polacz(przewidziana, pomiar);
@@ -213,9 +270,7 @@ AFRAME.registerComponent('ar-sterowanie', {
         // Model przesunięty o obrót telefonu od ostatniego pomiaru — z tym samym opóźnieniem co obraz kamery
         const R = Zyroskop.obrot(this.qRef, zyro.w(teraz - zyro.opoznienie));
         this.poza.copy(this.mRef).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(R));
-      } else if (akt !== -1) {
-        this.poza.copy(this.kotwice[akt].object3D.matrix).multiply(this.fragment);
-      }
+      } else this.poza.copy(this.mRef);
     }
     this.ustawModel();
     if (this.widoczny) sys.ui.hideScanning(); else if (akt === -1) sys.ui.showScanning();
@@ -360,8 +415,8 @@ AFRAME.registerComponent('licznik-sledzenia', {
         if (d.type === 'processDone' && ++n && performance.now() - t0 > 1000) {
           const st = c.trackingStates.findIndex((s) => s.isTracking);
           const z = this.el.components['ar-sterowanie'].zyro;
-          const zt = !z.aktywny ? 'brak' : z.zgodnosc === undefined ? `kalibracja ${z.probki}/8`
-            : `${z.niezgodny ? 'WYŁ., ' : ''}zgodność ${(z.zgodnosc * 100).toFixed(0)}%, opóźn. ${z.opoznienie} ms`;
+          const zt = !z.aktywny ? 'brak' : !z.normalna ? `zbieranie ${z.normalne.length}/15`
+            : `${z.niezgodny ? 'WYŁ., ' : ''}rozrzut ${z.rozrzut.toFixed(0)}°, kartka ${z.pochylenie < 15 ? 'pozioma' : `pochylona ${z.pochylenie.toFixed(0)}°`}`;
           el.textContent = `v${WERSJA} · śledzenie: ${(n * 1000 / (performance.now() - t0)).toFixed(1)} kl/s · znacznik: ${st === -1 ? '—' : st} · żyro: ${zt}`;
           n = 0; t0 = performance.now();
         }
@@ -390,7 +445,7 @@ AFRAME.registerComponent('licznik-sledzenia', {
         if (s > 0) return;
         clearInterval(odlicz);
         const d = window.DIAG; window.DIAG = null;
-        const z = k.zyro; d.kalibracja = { zgodnosc: z.zgodnosc, opoznienie: z.opoznienie, niezgodny: z.niezgodny, probki: z.probki };
+        const z = k.zyro; d.kalibracja = { rozrzut: z.rozrzut, pochylenie: z.pochylenie, niezgodny: z.niezgodny, fov: window.AR && window.AR.fovKamery };
         const plik = new File([JSON.stringify(d)], `diagnostyka-${Date.now()}.json`, { type: 'application/json' });
         // Udostępnianie wymaga świeżego stuknięcia, więc drugi przycisk
         b.textContent = 'Gotowe — stuknij, aby wysłać plik';

@@ -26,7 +26,7 @@
         klatkiDoPokazania: u.klatkiDoPokazania, klatkiDoUkrycia: u.klatkiDoUkrycia,
         slonceKierunek: u.slonceKierunek, slonceJasnosc: u.slonceJasnosc, swiatloOtoczenia: u.swiatloOtoczenia,
         gestosc: liczba('gestosc'), stats: q.has('stats'),
-        zyroskop: q.has('zyro') ? q.get('zyro') !== '0' : u.zyroskop, zaufanie: liczba('zaufanie'), trzymaj: liczba('trzymaj'),
+        zyroskop: q.has('zyro') ? q.get('zyro') !== '0' : u.zyroskop, zaufanie: liczba('zaufanie'), trzymaj: liczba('trzymaj'), fovKamery: q.has('fov') ? parseFloat(q.get('fov')) : u.fovKamery,
       };
     })();
 
@@ -83,7 +83,7 @@
   <div id="pomoc-gesty" hidden>Przeciągnij, aby obrócić · dwa palce, aby przybliżyć</div>
   <script type="module">
     import { wczytajPrace, znajdzPrace, htmlModelu, DEKODERY, FRAGMENTY } from './wspolne.js';
-    import './ar.js?v=2026-12-05e';  // ?v= wymusza pobranie nowej wersji (zmieniaj razem z WERSJA w ar.js)
+    import './ar.js?v=2026-12-05f';  // ?v= wymusza pobranie nowej wersji (zmieniaj razem z WERSJA w ar.js)
 
     const info = document.getElementById('info');
     // Przycisk Zatrzymaj zawsze tuż nad podpisem, niezależnie od jego wysokości

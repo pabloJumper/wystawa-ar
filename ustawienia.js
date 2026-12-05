@@ -36,12 +36,17 @@ window.USTAWIENIA_AR = {
   //   Domyślnie w MindAR: 1000    Przykłady: 100, 10
   beta: 100,
 
+  // Kąt widzenia kamery telefonu w stopniach (wzdłuż dłuższego boku obrazu).
+  // MindAR zakłada 45°, przez co myli pochylenie kartki i model stoi krzywo.
+  // iPhone (aparat główny): ok. 63°. 0 = jak w MindAR (45°).
+  fovKamery: 63,
+
   // ---------- ŻYROSKOP ----------
   // Fuzja z żyroskopem telefonu: obrót telefonu bierzemy z czujników (szybko i gładko),
   // a tracker tylko poprawia pozycję. Mniej drgań, a po zgubieniu znacznika (np. pod ostrym
   // kątem) model przez chwilę trzyma się kartki. Na iPhonie trzeba raz stuknąć ekran (zgoda na czujniki).
-  // Opóźnienie kamery względem czujników kalibruje się samo podczas ruchu telefonu; jeśli czujniki
-  // nie zgadzają się z trackerem, fuzja sama się wyłącza (widać to w ar.html?...&stats=1 → „żyro”).
+  // Z czujników bierzemy też pochylenie kartki (pion) — tracker myli je o kilkanaście stopni.
+  // Jeśli czujniki nie pasują do obrazu, fuzja sama się wyłącza (widać to w ar.html?...&stats=1 → „żyro”).
   // Gdy żyroskop działa, wygładzanie cf/beta poniżej jest pomijane (fuzja wygładza sama).
   zyroskop: true,
 
