@@ -2,7 +2,15 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Pełny ekran: po dodaniu do ekranu głównego strona otwiera się bez paska przeglądarki -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wystawa AR">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="ikony/ikona-180.png">
   <title>AR — wystawa</title>
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
@@ -40,32 +48,68 @@
   </script>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: system-ui, sans-serif; }
-    #info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 16px;
+    body { height: 100dvh; }
+    /* env(safe-area-inset-*): wcięcie aparatu i pasek „home” na iPhonie (viewport-fit=cover) */
+    #info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+            padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
             background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
     #info b { font-size: 16px; }
     #info a { color: #fff; }
-    #zatrzymaj { position: fixed; right: 16px; bottom: 76px; z-index: 11; padding: 12px 18px; font: 600 16px system-ui, sans-serif;
+    #info .wskazowka { display: block; margin-top: 4px; font-size: 12px; opacity: .8; }
+    #zatrzymaj { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--wys-info, 64px) + 12px);
+                 z-index: 11; padding: 12px 18px; font: 600 16px system-ui, sans-serif;
                  border: 0; border-radius: 24px; background: #fff; color: #222; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
-    #zatrzymaj[hidden], #pomoc-gesty[hidden] { display: none; }
-    #pomoc-gesty { position: fixed; left: 0; right: 0; top: 12px; z-index: 11; text-align: center; color: #fff; font-size: 13px;
+    #pelny-ekran { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 11;
+                   width: 40px; height: 40px; padding: 0; border: 0; border-radius: 20px; background: rgba(0,0,0,.45); color: #fff;
+                   font: 22px/40px system-ui, sans-serif; }
+    #zatrzymaj[hidden], #pomoc-gesty[hidden], #pelny-ekran[hidden] { display: none; }
+    #pomoc-gesty { position: fixed; left: 0; right: 0; top: max(12px, env(safe-area-inset-top)); z-index: 11; text-align: center; color: #fff; font-size: 13px;
                    text-shadow: 0 1px 3px #000; pointer-events: none; }
+    /* Telefon w poziomie: tylko obraz z kamery i przycisk Zatrzymaj */
+    @media (orientation: landscape) and (max-height: 540px) {
+      #info { display: none; }
+      #zatrzymaj { bottom: max(16px, env(safe-area-inset-bottom)); }
+    }
+    /* Pełny ekran (Android) lub otwarte z ekranu głównego: podpis też chowamy */
+    :fullscreen #info { display: none; }
+    :fullscreen #zatrzymaj { bottom: max(16px, env(safe-area-inset-bottom)); }
   </style>
 </head>
 <body>
   <div id="info">Ładowanie…</div>
   <button id="zatrzymaj" hidden>Zatrzymaj</button>
+  <button id="pelny-ekran" hidden aria-label="Pełny ekran">⛶</button>
   <div id="pomoc-gesty" hidden>Przeciągnij, aby obrócić · dwa palce, aby przybliżyć</div>
   <script type="module">
     import { wczytajPrace, znajdzPrace, htmlModelu, DEKODERY, FRAGMENTY } from './wspolne.js';
     import './ar.js';
 
     const info = document.getElementById('info');
+    // Przycisk Zatrzymaj zawsze tuż nad podpisem, niezależnie od jego wysokości
+    new ResizeObserver(() => document.body.style.setProperty('--wys-info', info.offsetHeight + 'px')).observe(info);
     try {
       const dane = await wczytajPrace();
       const id = new URLSearchParams(location.search).get('p');
       const praca = znajdzPrace(dane, id);
       document.title = `${praca.tytul} — AR`;
       info.innerHTML = `<b>${praca.tytul}</b> · ${praca.autor}<br>Skieruj aparat na znacznik. <a href="./">Wszystkie prace</a>`;
+
+      // Pełny ekran: Android itp. — przycisk ⛶ (Fullscreen API). iPhone go nie obsługuje,
+      // więc w Safari podpowiadamy dodanie strony do ekranu głównego (otwiera się wtedy bez paska).
+      const pe = document.getElementById('pelny-ekran');
+      const root = document.documentElement;
+      const wejdz = root.requestFullscreen || root.webkitRequestFullscreen;
+      const zEkranuGlownego = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+      const iphone = /iPhone|iPod/.test(navigator.userAgent);
+      if (!iphone && wejdz && (document.fullscreenEnabled || document.webkitFullscreenEnabled) && !zEkranuGlownego) {
+        pe.hidden = false;
+        pe.onclick = () => {
+          if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+          else wejdz.call(root).catch(() => {});
+        };
+      } else if (iphone && !zEkranuGlownego) {
+        info.insertAdjacentHTML('beforeend', '<span class="wskazowka">Pełny ekran: Udostępnij → „Do ekranu początkowego”, potem otwórz z ikony.</span>');
+      }
 
       const ar = window.AR; // ustawienia z ustawienia.js
 
