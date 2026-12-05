@@ -3,6 +3,8 @@
 import { FRAGMENTY, transformacjaFragmentu } from './wspolne.js';
 
 const THREE = AFRAME.THREE;
+// Zmieniaj przy każdej zmianie — widać ją w ar.html?...&stats=1, więc wiadomo, czy telefon nie trzyma starej wersji
+export const WERSJA = '2026-12-05c';
 
 // Gęstość płótna: A-Frame renderuje w natywnej gęstości ekranu (na telefonie 3×, przycięte do 1920 px),
 // czyli kilka razy więcej pikseli, niż widać. Ograniczenie zostawia GPU dla trackera.
@@ -354,7 +356,7 @@ AFRAME.registerComponent('licznik-sledzenia', {
           const z = this.el.components['ar-sterowanie'].zyro;
           const zt = !z.aktywny ? 'brak' : z.zgodnosc === undefined ? `kalibracja ${z.probki}/8`
             : `${z.niezgodny ? 'WYŁ., ' : ''}zgodność ${(z.zgodnosc * 100).toFixed(0)}%, opóźn. ${z.opoznienie} ms`;
-          el.textContent = `śledzenie: ${(n * 1000 / (performance.now() - t0)).toFixed(1)} kl/s · znacznik: ${st === -1 ? '—' : st} · żyro: ${zt}`;
+          el.textContent = `v${WERSJA} · śledzenie: ${(n * 1000 / (performance.now() - t0)).toFixed(1)} kl/s · znacznik: ${st === -1 ? '—' : st} · żyro: ${zt}`;
           n = 0; t0 = performance.now();
         }
         oryginal(d);
