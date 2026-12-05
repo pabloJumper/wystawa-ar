@@ -4,7 +4,7 @@ import { FRAGMENTY, transformacjaFragmentu } from './wspolne.js';
 
 const THREE = AFRAME.THREE;
 // Zmieniaj przy każdej zmianie — widać ją w ar.html?...&stats=1, więc wiadomo, czy telefon nie trzyma starej wersji
-export const WERSJA = '2026-12-05c';
+export const WERSJA = '2026-12-05d';
 
 // Gęstość płótna: A-Frame renderuje w natywnej gęstości ekranu (na telefonie 3×, przycięte do 1920 px),
 // czyli kilka razy więcej pikseli, niż widać. Ograniczenie zostawia GPU dla trackera.
@@ -344,7 +344,8 @@ AFRAME.registerComponent('ar-sterowanie', {
 AFRAME.registerComponent('licznik-sledzenia', {
   init() {
     const el = document.createElement('div');
-    el.style.cssText = 'position:fixed;top:0;right:0;z-index:20;padding:4px 8px;background:rgba(0,0,0,.6);color:#0f0;font:12px monospace';
+    // Na dole, nad przyciskiem Zatrzymaj — u góry zasłaniał go panel „Framerate” z A-Frame
+    el.style.cssText = 'position:fixed;left:0;right:0;bottom:calc(var(--wys-info, 64px) + 72px);z-index:12;padding:4px 8px;background:rgba(0,0,0,.6);color:#0f0;font:12px monospace';
     document.body.appendChild(el);
     this.el.addEventListener('arReady', () => {
       const c = this.el.systems['mindar-image-system'].controller;
