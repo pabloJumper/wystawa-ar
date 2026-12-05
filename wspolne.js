@@ -1,9 +1,31 @@
 // Wspólne funkcje dla ar.html i podglad.html
 
+/*
+  prace.json: "prace" to lista, w której każda pozycja to albo
+    - nazwa folderu, np. "kowalski-pawilon" — dane są wtedy w prace/kowalski-pawilon/praca.json
+      (taki plik tworzy strona dodaj.html), ścieżki plików liczone od tego folderu,
+    - albo pełny wpis z polami id, tytul, autor, model, znacznik, mind, szerokoscZnacznika… (starszy sposób).
+*/
 export async function wczytajPrace() {
   const r = await fetch('prace.json', { cache: 'no-cache' });
   if (!r.ok) throw new Error('Nie można wczytać prace.json');
-  return r.json();
+  const dane = await r.json();
+  const wpisy = await Promise.all(dane.prace.map(async (p) => {
+    if (typeof p !== 'string') return p;
+    try {
+      const folder = `prace/${p}/`;
+      const rp = await fetch(folder + 'praca.json', { cache: 'no-cache' });
+      if (!rp.ok) throw new Error(rp.status);
+      const w = await rp.json();
+      for (const k of ['model', 'znacznik', 'mind']) w[k] = folder + w[k];
+      return { srodekZnacznika: [0, 0], obrot: 0, ...w, id: p };
+    } catch (e) {
+      console.warn(`Pominięto pracę "${p}": brak lub błąd w prace/${p}/praca.json`, e);
+      return null;
+    }
+  }));
+  dane.prace = wpisy.filter(Boolean);
+  return dane;
 }
 
 export function znajdzPrace(dane, id) {

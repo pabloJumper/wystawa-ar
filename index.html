@@ -9,48 +9,104 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="ikony/ikona-180.png">
   <title>Wystawa AR</title>
+  <script>
+    // Telefon lub tablet: klasa .telefon chowa kody QR (nie zeskanuje się ich z własnego ekranu)
+    if (/Android|iPhone|iPad|iPod|Mobile/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+      document.documentElement.classList.add('telefon');
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 24px 16px; background: #f6f5f2; color: #222; }
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 24px 16px; background: #f6f5f2; color: #222; line-height: 1.45; }
+    h1 { margin-bottom: 8px; }
+    .wstep { margin: 0 0 20px; color: #444; }
+    .jak { background: #fff; border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-size: 14px; }
+    .jak summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+    .jak ol { margin: 8px 0 0; padding-left: 20px; }
+    .jak li { margin: 4px 0; }
     .prace { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-    .praca { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-    .praca img.zn { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fafafa; border-radius: 6px; }
+    .praca { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); display: flex; flex-direction: column; }
+    .praca .obraz { display: block; position: relative; border-radius: 6px; overflow: hidden; }
+    .praca img.zn { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fafafa; transition: transform .2s; }
+    .praca .obraz:hover img.zn { transform: scale(1.03); }
+    .praca .obraz span { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; }
     .praca h2 { margin: 10px 0 2px; font-size: 18px; }
     .praca p { margin: 4px 0; color: #555; font-size: 14px; }
-    .akcje { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
-    .akcje a { padding: 6px 10px; border-radius: 6px; background: #222; color: #fff; text-decoration: none; font-size: 14px; }
-    .akcje a.drugi { background: #ddd; color: #222; }
-    .qr { margin-top: 10px; }
-    footer { margin-top: 32px; font-size: 13px; color: #777; }
+    .praca .autor { color: #222; }
+    .akcje { display: flex; gap: 8px; align-items: center; margin-top: auto; padding-top: 10px; flex-wrap: wrap; }
+    .akcje a { padding: 8px 12px; border-radius: 6px; background: #222; color: #fff; text-decoration: none; font-size: 14px; }
+    .akcje a.drugi { background: #e4e2dd; color: #222; }
+    .qr { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 12px; color: #666; }
+    .qr .kod { flex: none; }
+    #blad { color: #a00; }
+    footer { margin-top: 32px; font-size: 13px; color: #777; display: flex; gap: 16px; flex-wrap: wrap; }
+    footer a { color: #555; }
+    /* Telefon: kodów QR nie zeskanuje się z własnego ekranu, więc je chowamy; AR jest głównym przyciskiem */
+    .tylko-telefon { display: none; }
+    .telefon .qr, .telefon .tylko-komputer { display: none; }
+    .telefon .tylko-telefon { display: revert; }
+    .telefon .akcje a { flex: 1; text-align: center; padding: 10px 12px; }
   </style>
 </head>
 <body>
   <h1 id="tytul">Wystawa AR</h1>
-  <p>Otwórz pracę na telefonie i skieruj aparat na znacznik przy eksponacie.</p>
+  <p class="wstep">
+    <span class="tylko-telefon">Wybierz pracę, stuknij <b>Otwórz AR</b> i skieruj aparat na wydrukowany rzut przy eksponacie — nad rysunkiem pojawi się model budynku.</span>
+    <span class="tylko-komputer">Zeskanuj kod QR pracy telefonem i skieruj aparat na wydrukowany rzut — nad rysunkiem pojawi się model budynku.
+      Na komputerze możesz obejrzeć każdy model w <b>Podglądzie 3D</b>.</span>
+  </p>
+  <details class="jak">
+    <summary>Jak oglądać w AR</summary>
+    <ol>
+      <li>Zezwól stronie na dostęp do aparatu. Na iPhonie stuknij raz ekran, gdy pojawi się prośba o dostęp do czujników ruchu — model będzie stabilniejszy.</li>
+      <li>Trzymaj telefon 30–60 cm nad wydrukiem, tak żeby cały rzut był w kadrze. Gdy model się pojawi, możesz podejść bliżej i obejść kartkę.</li>
+      <li>Potrzebne jest dobre, równe światło — bez odbić lamp na papierze.</li>
+      <li>Przycisk <b>Zatrzymaj</b> zamraża obraz: wtedy model obrócisz palcem i przybliżysz dwoma palcami.</li>
+      <li>Pełny ekran: na Androidzie przycisk ⛶ w rogu, na iPhonie <i>Udostępnij → Do ekranu początkowego</i> i otwórz z ikony.</li>
+    </ol>
+  </details>
+  <p id="blad" hidden></p>
   <div class="prace" id="prace"></div>
-  <footer><a href="kompiluj.html">Kompilator znaczników</a></footer>
+  <footer>
+    <a href="dodaj.html">Dodaj pracę (dla studentów)</a>
+    <a href="https://github.com/pabloJumper/wystawa-ar#readme">Instrukcja dla studentów</a>
+    <a href="kompiluj.html">Kompilator znaczników</a>
+  </footer>
 
   <script type="module">
     import { wczytajPrace } from './wspolne.js';
-    const dane = await wczytajPrace();
-    document.getElementById('tytul').textContent = dane.tytulWystawy;
     const kontener = document.getElementById('prace');
-    for (const p of dane.prace) {
-      const url = new URL(`ar.html?p=${encodeURIComponent(p.id)}`, location.href).href;
-      const el = document.createElement('div');
-      el.className = 'praca';
-      el.innerHTML = `
-        <img class="zn" src="${p.znacznik}" alt="Znacznik: ${p.tytul}" loading="lazy">
-        <h2>${p.tytul}</h2>
-        <p>${p.autor}</p>
-        <p>${p.opis || ''}</p>
-        <div class="akcje">
-          <a href="${url}">Otwórz AR</a>
-          <a class="drugi" href="podglad.html?p=${encodeURIComponent(p.id)}">Podgląd 3D</a>
-        </div>
-        <div class="qr" title="${url}"></div>`;
-      kontener.appendChild(el);
-      new QRCode(el.querySelector('.qr'), { text: url, width: 110, height: 110 });
+    try {
+      const dane = await wczytajPrace();
+      document.getElementById('tytul').textContent = dane.tytulWystawy;
+      document.title = dane.tytulWystawy;
+      for (const p of dane.prace) {
+        const id = encodeURIComponent(p.id);
+        const url = new URL(`ar.html?p=${id}`, location.href).href;
+        const el = document.createElement('div');
+        el.className = 'praca';
+        el.innerHTML = `
+          <a class="obraz" href="podglad.html?p=${id}" title="Podgląd 3D"><img class="zn" loading="lazy"><span>Podgląd 3D</span></a>
+          <h2></h2>
+          <p class="autor"></p>
+          <p class="opis"></p>
+          <div class="akcje">
+            <a href="${url}">Otwórz AR</a>
+            <a class="drugi" href="podglad.html?p=${id}">Podgląd 3D</a>
+          </div>
+          <div class="qr"><div class="kod"></div><div>Zeskanuj telefonem,<br>aby otworzyć AR</div></div>`;
+        // Teksty z prace.json wstawiamy jako tekst, nie HTML
+        const img = el.querySelector('img');
+        img.src = p.znacznik; img.alt = `Rzut: ${p.tytul}`;
+        el.querySelector('h2').textContent = p.tytul;
+        el.querySelector('.autor').textContent = p.autor;
+        el.querySelector('.opis').textContent = p.opis || '';
+        el.querySelector('.qr').title = url;
+        kontener.appendChild(el);
+        if (window.QRCode) new QRCode(el.querySelector('.kod'), { text: url, width: 96, height: 96 });
+      }
+    } catch (e) {
+      const b = document.getElementById('blad');
+      b.hidden = false; b.textContent = 'Nie udało się wczytać listy prac: ' + e.message;
     }
   </script>
 </body>

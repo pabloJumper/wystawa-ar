@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dodaj pracę — wystawa AR</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; background: #f6f5f2; color: #222; line-height: 1.45; }
+    h2 { margin-top: 32px; font-size: 20px; }
+    .karta { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .pola { display: grid; grid-template-columns: 180px 1fr; gap: 10px 14px; align-items: center; }
+    .pola label { font-weight: 600; }
+    .pola small { grid-column: 2; margin-top: -6px; color: #666; }
+    input[type=text], input[type=number], textarea { font: inherit; padding: 6px 8px; border: 1px solid #bbb; border-radius: 6px; width: 100%; box-sizing: border-box; }
+    textarea { min-height: 56px; }
+    button, .przycisk { font: inherit; padding: 8px 14px; border: 0; border-radius: 6px; background: #222; color: #fff; cursor: pointer; text-decoration: none; }
+    button.drugi { background: #fff; color: #222; border: 1px solid #999; padding: 6px 10px; }
+    button:disabled { background: #bbb; cursor: default; }
+    #kontrola { list-style: none; padding: 0; margin: 0; }
+    #kontrola li { padding: 6px 0 6px 30px; position: relative; border-bottom: 1px solid #eee; }
+    #kontrola li:last-child { border-bottom: 0; }
+    #kontrola li::before { position: absolute; left: 4px; font-weight: 700; }
+    #kontrola li.ok::before { content: '✓'; color: #198038; }
+    #kontrola li.uwaga::before { content: '!'; color: #b26b00; left: 9px; }
+    #kontrola li.blad::before { content: '✗'; color: #c00; }
+    #kontrola li.czeka::before { content: '…'; color: #888; }
+    #kontrola li.blad { color: #a00; }
+    #scena { height: min(70vh, 520px); border-radius: 8px; overflow: hidden; position: relative; background: #e9e7e2; }
+    #scena a-scene { width: 100%; height: 100%; }
+    #scena a-scene canvas { touch-action: none; cursor: grab; }
+    #scena .pusto { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #777; text-align: center; padding: 16px; }
+    .narzedzia { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; font-size: 14px; }
+    .ocena-dobry { color: #198038; } .ocena-średni { color: #b26b00; } .ocena-słaby { color: #c00; }
+    canvas.punkty { max-width: 100%; border-radius: 6px; }
+    canvas.p128 { width: 256px; max-width: 100%; image-rendering: pixelated; border: 1px solid #999; }
+    code { background: #eee; padding: 1px 4px; border-radius: 3px; }
+    pre { background: #222; color: #eee; padding: 10px 12px; border-radius: 6px; overflow-x: auto; }
+    details { margin-top: 12px; }
+    summary { cursor: pointer; font-weight: 600; }
+    @media (max-width: 600px) { .pola { grid-template-columns: 1fr; } .pola small { grid-column: 1; } }
+  </style>
+</head>
+<body>
+  <p><a href="./">← wszystkie prace</a></p>
+  <h1>Dodaj pracę do wystawy</h1>
+  <p>Wypełnij dane i wybierz pliki. Wszystko dzieje się w Twojej przeglądarce — nic nie jest nigdzie wysyłane.
+     Strona sprawdzi model i znacznik, pokaże model na rzucie i przygotuje <b>paczkę ZIP</b>, którą oddajesz prowadzącemu.
+     Jak przygotować model i rzut: <a href="https://github.com/pabloJumper/wystawa-ar#readme">instrukcja dla studentów</a>.</p>
+
+  <h2>1. Dane pracy</h2>
+  <div class="karta pola">
+    <label for="tytul">Tytuł</label><input type="text" id="tytul" placeholder="Pawilon nad wodą">
+    <label for="autor">Autor</label><input type="text" id="autor" placeholder="Jan Kowalski">
+    <label for="opis">Opis</label><textarea id="opis" placeholder="Jedno–dwa zdania o projekcie."></textarea>
+    <label for="szerokosc">Bok kwadratu [m]</label><input type="number" id="szerokosc" min="1" step="any" placeholder="60">
+    <small>Bok kwadratu znacznika z kroku 1 instrukcji (np. 60 m → wydruk 30 cm w skali 1:200).</small>
+    <label for="id">Nazwa folderu</label><input type="text" id="id" placeholder="kowalski-pawilon">
+    <small>Uzupełnia się sama z autora i tytułu: małe litery, bez polskich znaków i spacji.</small>
+  </div>
+
+  <h2>2. Pliki</h2>
+  <div class="karta pola">
+    <label for="model">Model (.glb)</label><input type="file" id="model" accept=".glb,model/gltf-binary">
+    <label for="znacznik">Znacznik (PNG/JPG)</label><input type="file" id="znacznik" accept="image/png,image/jpeg">
+    <small>Rzut 1:200 przycięty dokładnie do kwadratu.</small>
+    <label><input type="checkbox" id="fragmenty" checked> ćwiartki</label>
+    <small style="margin-top:0">Dodaj ćwiartki rzutu do znacznika (zalecane): z bliska model nie znika. Kompilacja trwa wtedy dłużej.</small>
+  </div>
+
+  <h2>3. Sprawdzenie</h2>
+  <div class="karta"><ul id="kontrola"><li class="czeka">Wybierz pliki i wpisz bok kwadratu.</li></ul></div>
+
+  <h2>4. Podgląd 3D</h2>
+  <div class="karta">
+    <div id="scena"><div class="pusto">Tu pojawi się model na rzucie, gdy wybierzesz oba pliki i wpiszesz bok kwadratu.</div></div>
+    <div class="narzedzia">
+      <button class="drugi" data-widok="persp">Perspektywa</button>
+      <button class="drugi" data-widok="gora">Z góry</button>
+      <label><input type="checkbox" id="przezr"> przezroczysty</label>
+      <span style="color:#555">Sprawdź skalę: <b>Z góry</b> + <b>przezroczysty</b> — ściany modelu muszą przykrywać ściany na rzucie.
+        Przeciągnij, aby obrócić; kółko myszy lub dwa palce, aby przybliżyć.</span>
+    </div>
+  </div>
+
+  <h2>5. Znacznik</h2>
+  <div class="karta">
+    <p id="postep">Kompilacja zacznie się po wybraniu znacznika.</p>
+    <p id="wynik"></p>
+    <canvas class="punkty" id="podglad" hidden></canvas>
+    <details id="tracker" hidden>
+      <summary>Co widzi tracker (128 px)</summary>
+      <p>Podczas śledzenia telefon porównuje obraz z kamery ze znacznikiem zmniejszonym do 128 px.
+         Jeśli rysunek tu jest rozmyty albo czerwonych punktów jest mało, model będzie drgał lub znikał:
+         pogrub linie, zaczernij ściany, dodaj duże kontrastowe plamy.</p>
+      <canvas class="p128" id="podglad128"></canvas>
+    </details>
+  </div>
+
+  <h2>6. Paczka dla prowadzącego</h2>
+  <div class="karta">
+    <p><button id="pobierz" disabled>Pobierz paczkę ZIP</button> <span id="stanPaczki" style="color:#555">Najpierw uzupełnij dane i poczekaj na kompilację znacznika.</span></p>
+    <p>Oddaj prowadzącemu pobrany plik ZIP. Wydruk musi przedstawiać dokładnie ten sam rysunek co znacznik.</p>
+    <details>
+      <summary>Dla prowadzącego: jak dodać paczkę na stronę</summary>
+      <ol>
+        <li>Rozpakuj ZIP w głównym folderze repozytorium — powstanie folder <code id="sciezka">prace/&lt;nazwa&gt;/</code>.<br>
+            Bez gita: na GitHubie <b>Add file → Upload files</b> i przeciągnij rozpakowany folder <code>prace</code>.</li>
+        <li>W <code>prace.json</code> dopisz nazwę folderu do listy <code>"prace"</code> (pamiętaj o przecinku):
+          <pre id="linia">"&lt;nazwa&gt;"</pre></li>
+        <li>Zatwierdź zmiany (commit). Po około minucie praca jest na stronie — otwórz jej <b>Podgląd 3D</b> i sprawdź skalę.</li>
+      </ol>
+    </details>
+  </div>
+
+  <script type="module">
+    import { wczytajPrace, transformacjaModelu } from './wspolne.js';
+    import { pokazPodglad } from './podglad.js';
+    import { utworzZip } from './zip.js';
+
+    const $ = (id) => document.getElementById(id);
+    const stan = { model: null, znacznik: null, mind: null, raport: null, obraz: null, trojkaty: null, obrys: null, draco: null, istniejace: [] };
+    let podglad = null, numerPodgladu = 0, numerKompilacji = 0;
+
+    // Kompilator MindAR ładowany dopiero przy pierwszym znaczniku (duży plik)
+    let kompilator = null;
+    const wczytajKompilator = () => kompilator ||= import('./kompilator.js');
+
+    // Istniejące prace — żeby ostrzec przed zajętą nazwą folderu
+    wczytajPrace().then((d) => stan.istniejace = d.prace.map((p) => p.id)).catch(() => {});
+
+    // ---------- Nazwa folderu z autora i tytułu ----------
+    function nazwaFolderu(tekst) {
+      return tekst.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+    }
+    let idReczne = false;
+    $('id').addEventListener('input', () => { idReczne = $('id').value !== ''; odswiez(); });
+    $('id').addEventListener('change', () => { $('id').value = nazwaFolderu($('id').value); odswiez(); });
+    for (const p of ['tytul', 'autor', 'opis']) $(p).addEventListener('input', () => {
+      if (!idReczne) {
+        const nazwisko = $('autor').value.trim().split(/\s+/).pop() || '';
+        const tytul = $('tytul').value.trim().split(/\s+/).slice(0, 3).join(' ');
+        $('id').value = nazwaFolderu(`${nazwisko} ${tytul}`);
+      }
+      odswiez();
+    });
+
+    // ---------- Pliki ----------
+    $('model').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; stan.model = f || null; stan.trojkaty = stan.obrys = stan.draco = null;
+      if (f) {
+        try { stan.draco = czyDraco(await f.slice(0, 64 * 1024).arrayBuffer()); } catch { stan.draco = null; }
+      }
+      budujPodglad(); odswiez();
+    });
+    $('znacznik').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; stan.znacznik = f || null; stan.obraz = null;
+      if (f) {
+        const img = new Image(); img.src = URL.createObjectURL(f);
+        try { await img.decode(); stan.obraz = img; } catch { stan.obraz = 'blad'; }
+      }
+      budujPodglad(); odswiez(); kompilujZnacznik();
+    });
+    $('fragmenty').addEventListener('change', () => kompilujZnacznik());
+    let zwloka;
+    $('szerokosc').addEventListener('input', () => { clearTimeout(zwloka); zwloka = setTimeout(() => { aktualizujSkale(); odswiez(); }, 300); });
+
+    // Czy .glb używa kompresji Draco (rozszerzenie w nagłówku JSON pliku)
+    function czyDraco(buf) {
+      const dv = new DataView(buf);
+      if (dv.getUint32(0, true) !== 0x46546c67) return null; // 'glTF'
+      const dl = dv.getUint32(12, true);
+      const json = new TextDecoder().decode(new Uint8Array(buf, 20, Math.min(dl, buf.byteLength - 20)));
+      return json.includes('KHR_draco_mesh_compression');
+    }
+
+    const szerokosc = () => { const v = parseFloat($('szerokosc').value); return v > 0 ? v : null; };
+
+    // ---------- Podgląd 3D ----------
+    async function budujPodglad() {
+      const nr = ++numerPodgladu;
+      const kontener = $('scena');
+      if (podglad) { podglad.scena.parentNode.removeChild(podglad.scena); podglad = null; }
+      const pusto = kontener.querySelector('.pusto');
+      if (!stan.model || !(stan.obraz instanceof HTMLImageElement) || !szerokosc()) {
+        pusto.hidden = false; return;
+      }
+      pusto.hidden = true;
+      const p = await pokazPodglad({
+        model: URL.createObjectURL(stan.model), znacznik: stan.obraz.src,
+        szerokoscZnacznika: szerokosc(), srodekZnacznika: [0, 0], obrot: 0,
+      }, { kontener, osadzona: true });
+      if (nr !== numerPodgladu) { p.scena.parentNode.removeChild(p.scena); return; }
+      podglad = p;
+      p.przezroczysty($('przezr').checked);
+      p.model.then((mesh) => { if (nr === numerPodgladu) { zmierzModel(mesh); odswiez(); } })
+        .catch(() => { if (nr === numerPodgladu) { stan.trojkaty = 'blad'; odswiez(); } });
+    }
+    document.querySelectorAll('[data-widok]').forEach((b) => b.onclick = () => podglad && podglad.widok(b.dataset.widok));
+    $('przezr').onchange = (e) => podglad && podglad.przezroczysty(e.target.checked);
+
+    function aktualizujSkale() {
+      if (!podglad || !szerokosc()) return budujPodglad();
+      const t = transformacjaModelu({ szerokoscZnacznika: szerokosc() || 1, srodekZnacznika: [0, 0] });
+      const ent = podglad.scena.querySelector('a-entity[gltf-model]');
+      ent.setAttribute('scale', t.skala); ent.setAttribute('position', t.pozycja);
+    }
+
+    // Liczba trójkątów i obrys modelu w metrach, w układzie rzutu (X, Y) — niezależnie od skali w scenie
+    function zmierzModel(mesh) {
+      let n = 0;
+      mesh.traverse((o) => {
+        const g = o.isMesh && o.geometry; if (!g) return;
+        n += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      });
+      stan.trojkaty = Math.round(n);
+      mesh.updateMatrixWorld(true);
+      const odwrotna = mesh.parent.matrixWorld.clone().invert();
+      const box = new THREE.Box3(), b = new THREE.Box3();
+      mesh.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        o.geometry.computeBoundingBox();
+        b.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(odwrotna, o.matrixWorld));
+        box.union(b);
+      });
+      // glTF: Y w górę; rzut Rhino (X, Y) = glTF (x, −z)
+      stan.obrys = { xmin: box.min.x, xmax: box.max.x, ymin: -box.max.z, ymax: -box.min.z, wys: box.max.y - box.min.y, zmin: box.min.y };
+    }
+
+    // ---------- Kompilacja znacznika ----------
+    async function kompilujZnacznik() {
+      const nr = ++numerKompilacji;
+      stan.mind = stan.raport = null; odswiez();
+      $('wynik').innerHTML = ''; $('podglad').hidden = true; $('tracker').hidden = true;
+      if (!(stan.obraz instanceof HTMLImageElement)) { $('postep').textContent = 'Kompilacja zacznie się po wybraniu znacznika.'; return; }
+      $('postep').textContent = 'Wczytywanie kompilatora…';
+      try {
+        const k = await wczytajKompilator();
+        const img = new Image(); img.src = stan.obraz.src;
+        const w = await k.kompiluj(img, (p) => { if (nr === numerKompilacji) $('postep').textContent = `Kompilacja znacznika: ${p.toFixed(0)}% (może potrwać minutę lub dwie)`; },
+          $('fragmenty').checked);
+        if (nr !== numerKompilacji) return;
+        stan.mind = w.dane; stan.raport = w.raport;
+        $('postep').textContent = `Gotowe — znacznik.mind (${(w.dane.byteLength / 1e6).toFixed(1)} MB).`;
+        $('wynik').innerHTML = k.opisOceny(w.raport);
+        k.rysujPunkty($('podglad'), w.img, w.cel); $('podglad').hidden = false;
+        k.rysuj128($('podglad128'), w.cel); $('tracker').hidden = false;
+      } catch (e) {
+        if (nr === numerKompilacji) $('postep').textContent = 'Błąd kompilacji: ' + e.message;
+      }
+      odswiez();
+    }
+
+    // ---------- Lista kontrolna ----------
+    function kontrola() {
+      const L = [];
+      const dodaj = (klasa, tekst) => L.push([klasa, tekst]);
+      const W = szerokosc();
+
+      if (!$('tytul').value.trim()) dodaj('blad', 'Wpisz tytuł pracy.');
+      if (!$('autor').value.trim()) dodaj('blad', 'Wpisz autora.');
+      const id = $('id').value;
+      if (!id) dodaj('blad', 'Brak nazwy folderu.');
+      else if (stan.istniejace.includes(id)) dodaj('uwaga', `Folder „${id}” jest już na wystawie — paczka zastąpi tamtą pracę. Jeśli to inna praca, zmień nazwę.`);
+
+      if (!W) dodaj('blad', 'Wpisz bok kwadratu znacznika w metrach.');
+      else if (W < 40) dodaj('uwaga', `Bok kwadratu ${W} m → wydruk ${(W / 2).toFixed(0)} cm w skali 1:200. Zalecane min. 40 m (wydruk 20 cm) — mniejszy znacznik telefon słabo śledzi.`);
+      else dodaj('ok', `Bok kwadratu ${W} m → wydruk ${(W / 2).toFixed(0)} × ${(W / 2).toFixed(0)} cm w skali 1:200.`);
+
+      // Model
+      if (!stan.model) dodaj('blad', 'Wybierz plik modelu .glb.');
+      else {
+        const mb = stan.model.size / 1e6;
+        if (!/\.glb$/i.test(stan.model.name)) dodaj('blad', 'Model musi być w formacie .glb.');
+        if (mb > 15) dodaj('blad', `Model ma ${mb.toFixed(1)} MB — maks. 15 MB. Włącz kompresję Draco i uprość siatkę (instrukcja, krok 3).`);
+        else dodaj('ok', `Model: ${mb.toFixed(1)} MB.`);
+        if (stan.draco === false && mb > 2) dodaj('uwaga', 'Model bez kompresji Draco — przy eksporcie z Rhino 8 włącz Draco, plik będzie kilka razy mniejszy.');
+        if (stan.trojkaty === 'blad') dodaj('blad', 'Nie udało się wczytać modelu — sprawdź eksport .glb.');
+        else if (stan.trojkaty == null) dodaj('czeka', 'Wczytywanie modelu…');
+        else {
+          const t = stan.trojkaty, tt = `${Math.round(t / 1000)} tys. trójkątów`;
+          if (t > 200000) dodaj('blad', `${tt} — za dużo dla telefonu. Celuj w 150 tys. (instrukcja: „Jak zmniejszyć model”).`);
+          else if (t > 150000) dodaj('uwaga', `${tt} — trochę ponad zalecane 150 tys.`);
+          else dodaj('ok', `${tt}.`);
+        }
+        const o = stan.obrys;
+        if (o && W) {
+          const sz = Math.max(o.xmax - o.xmin, o.ymax - o.ymin);
+          const sx = (o.xmin + o.xmax) / 2, sy = (o.ymin + o.ymax) / 2;
+          const wymiary = `${(o.xmax - o.xmin).toFixed(1)} × ${(o.ymax - o.ymin).toFixed(1)} m, wys. ${o.wys.toFixed(1)} m`;
+          if (sz > 50 * W) dodaj('blad', `Model ma ${wymiary} — dużo większy niż kwadrat ${W} m. Jednostki pliku to pewnie milimetry lub centymetry, a muszą być metry.`);
+          else if (sz < W / 30) dodaj('blad', `Model ma tylko ${wymiary} przy kwadracie ${W} m. Sprawdź jednostki pliku (metry) i bok kwadratu.`);
+          else if (Math.abs(sx) > W / 2 || Math.abs(sy) > W / 2) dodaj('blad', `Środek modelu (${sx.toFixed(1)}, ${sy.toFixed(1)} m) leży poza kwadratem — środek kwadratu musi być w punkcie 0,0 (instrukcja, krok 1).`);
+          else if (o.xmin < -W / 2 - 0.5 || o.xmax > W / 2 + 0.5 || o.ymin < -W / 2 - 0.5 || o.ymax > W / 2 + 0.5) dodaj('uwaga', `Model (${wymiary}) wystaje poza kwadrat ${W} m. Jeśli to nie zamierzone, sprawdź bok kwadratu.`);
+          else dodaj('ok', `Model ${wymiary} mieści się w kwadracie. Sprawdź jeszcze w podglądzie, czy pokrywa się z rzutem.`);
+          if (o.zmin > 1.5) dodaj('uwaga', `Model wisi ${o.zmin.toFixed(1)} m nad rzutem — parter powinien być na Z = 0.`);
+          else if (o.zmin < -1.5) dodaj('uwaga', `Część modelu sięga ${(-o.zmin).toFixed(1)} m pod rzut (np. piwnica, teren) — w AR będzie „pod kartką”. Jeśli to nie zamierzone, ustaw parter na Z = 0.`);
+        }
+      }
+
+      // Znacznik
+      if (!stan.znacznik) dodaj('blad', 'Wybierz plik znacznika (PNG lub JPG).');
+      else if (stan.obraz === 'blad') dodaj('blad', 'Nie udało się otworzyć obrazka znacznika.');
+      else if (stan.obraz) {
+        const { naturalWidth: w, naturalHeight: h } = stan.obraz;
+        if (Math.abs(w / h - 1) > 0.01) dodaj('blad', `Znacznik ma ${w} × ${h} px — musi być kwadratowy, przycięty dokładnie do kwadratu z kroku 1.`);
+        else if (w < 1500) dodaj('uwaga', `Znacznik ma ${w} × ${h} px — zalecane 2000–3000 px.`);
+        else dodaj('ok', `Znacznik: ${w} × ${h} px.`);
+        if (stan.znacznik.size > 8e6) dodaj('uwaga', `Obrazek znacznika ma ${(stan.znacznik.size / 1e6).toFixed(1)} MB — zapisz mniejszy (np. 2500 px), strona wystawy wczytuje się wtedy szybciej.`);
+        if (!stan.raport) dodaj('czeka', 'Kompilacja znacznika…');
+        else {
+          const r = stan.raport;
+          dodaj(r.ocena === 'dobry' ? 'ok' : r.ocena === 'średni' ? 'uwaga' : 'blad',
+            `Ocena znacznika: ${r.ocena}.` + (r.ocena === 'dobry' ? '' : ' Dodaj detalu i kontrastu na rzucie (instrukcja, krok 2) — oddawaj znacznik z oceną „dobry”.'));
+        }
+      }
+      return L;
+    }
+
+    function odswiez() {
+      const L = kontrola();
+      $('kontrola').innerHTML = '';
+      for (const [klasa, tekst] of L) {
+        const li = document.createElement('li'); li.className = klasa; li.textContent = tekst; $('kontrola').appendChild(li);
+      }
+      const id = $('id').value || '<nazwa>';
+      $('sciezka').textContent = `prace/${id}/`;
+      $('linia').textContent = `"${id}"`;
+      // Do paczki wystarczą dane i skompilowany znacznik; ostrzeżenia nie blokują (prowadzący zdecyduje)
+      const brakuje = !$('tytul').value.trim() || !$('autor').value.trim() || !$('id').value || !szerokosc() || !stan.model || !stan.mind;
+      $('pobierz').disabled = brakuje;
+      const bledy = L.filter(([k]) => k === 'blad').length;
+      $('stanPaczki').textContent = brakuje ? 'Najpierw uzupełnij dane i poczekaj na kompilację znacznika.'
+        : bledy ? `Uwaga: ${bledy} ${bledy === 1 ? 'błąd' : 'błędy'} na liście kontrolnej — popraw przed oddaniem.` : 'Wszystko gotowe.';
+    }
+
+    // ---------- Paczka ZIP ----------
+    $('pobierz').onclick = async () => {
+      const id = $('id').value = nazwaFolderu($('id').value);
+      const ext = /\.jpe?g$/i.test(stan.znacznik.name) ? 'jpg' : 'png';
+      const praca = {
+        tytul: $('tytul').value.trim(),
+        autor: $('autor').value.trim(),
+        opis: $('opis').value.trim(),
+        model: 'model.glb',
+        znacznik: `znacznik.${ext}`,
+        mind: 'znacznik.mind',
+        szerokoscZnacznika: szerokosc(),
+      };
+      const folder = `prace/${id}/`;
+      const zip = utworzZip([
+        { nazwa: folder + 'praca.json', dane: JSON.stringify(praca, null, 2) + '\n' },
+        { nazwa: folder + 'model.glb', dane: await stan.model.arrayBuffer() },
+        { nazwa: folder + praca.znacznik, dane: await stan.znacznik.arrayBuffer() },
+        { nazwa: folder + 'znacznik.mind', dane: stan.mind },
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(zip); a.download = `${id}.zip`; a.click();
+    };
+
+    odswiez();
+  </script>
+</body>
+</html>

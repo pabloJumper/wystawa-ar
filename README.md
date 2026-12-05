@@ -8,27 +8,21 @@ Wydrukowany rzut jest jednocześnie **znacznikiem AR**: telefon rozpoznaje go po
 
 Strona wystawy: **https://pablojumper.github.io/wystawa-ar/**
 
+**W skrócie:** przygotuj model i rzut (kroki 1–4), a potem na stronie **[Dodaj pracę](https://pablojumper.github.io/wystawa-ar/dodaj.html)**
+wybierz oba pliki. Strona sama je sprawdzi, pokaże model na rzucie i przygotuje paczkę ZIP, którą oddajesz prowadzącemu.
+
 ---
 
-## Co musisz oddać
+## Co musisz przygotować
 
-Folder nazwany swoim nazwiskiem i tytułem pracy, bez polskich znaków i spacji
-(np. `kowalski-pawilon`), a w nim:
-
-| Plik | Co to jest |
+| Co | Opis |
 |---|---|
-| `model.glb` | model 3D budynku, **maks. 15 MB** |
-| `znacznik.png` | rzut 1:200 dokładnie w obszarze kwadratu (krok 2), ok. 2000–3000 px |
-| `opis.txt` | dane pracy (wzór niżej) |
+| `model.glb` | model 3D budynku, **maks. 15 MB**, do 150 tys. trójkątów (krok 3) |
+| `znacznik.png` | rzut 1:200 przycięty dokładnie do kwadratu (kroki 1–2), ok. 2000–3000 px |
+| dane pracy | tytuł, imię i nazwisko, 1–2 zdania opisu, **bok kwadratu** w metrach |
+| wydruk | rzut 1:200 na sztywnej płycie (krok 4) |
 
-Wzór `opis.txt`:
-
-```
-Tytuł: Pawilon nad wodą
-Autor: Jan Kowalski
-Opis: Jedno-dwa zdania o projekcie.
-Szerokość znacznika: 60 m
-```
+Plików nie wysyłasz luzem — oddajesz **paczkę ZIP ze strony Dodaj pracę** (krok 5).
 
 ---
 
@@ -38,7 +32,7 @@ Szerokość znacznika: 60 m
 2. Ustaw model tak, by **poziom parteru był na Z = 0**. Rzut i model muszą mieć **te same współrzędne**:
    nie przesuwaj ani nie obracaj jednego względem drugiego.
 3. Narysuj **kwadrat** ze **środkiem w punkcie 0,0**, o okrągłym boku, który zmieści rzut
-   razem z otoczeniem i opisami. Bok kwadratu to **szerokość znacznika** — wpisz go do `opis.txt`.
+   razem z otoczeniem i opisami. Bok kwadratu to **szerokość znacznika** — wpiszesz go na stronie Dodaj pracę.
 
 Bok kwadratu dobierz do wydruku 1:200:
 
@@ -88,7 +82,7 @@ kreskowanie) w tej skali znikają. Dlatego:
 - stosuj **duże, kontrastowe plamy**: zieleń, nawierzchnie, cienie, ciemne i jasne pomieszczenia,
 - drobny detal (meble, posadzki) pomaga w **rozpoznaniu** znacznika, ale do **śledzenia** potrzebne są duże kształty.
 
-Kompilator pokazuje podgląd **„Co widzi tracker”** — jeśli tam rysunek jest rozmyty i ma mało
+Strona Dodaj pracę pokazuje podgląd **„Co widzi tracker”** — jeśli tam rysunek jest rozmyty i ma mało
 czerwonych punktów, model będzie drgał lub znikał.
 
 ### Zapis do pliku `znacznik.png`
@@ -100,9 +94,9 @@ Plik musi obejmować **dokładnie kwadrat** — ani milimetra więcej, ani mniej
 - Inny program (ArchiCAD, Revit, AutoCAD, Illustrator): narysuj ten sam kwadrat w rysunku
   i wyeksportuj/przytnij obraz dokładnie do jego krawędzi. Sam kwadrat może zostać jako cienka ramka.
 
-Sprawdź plik w kompilatorze na stronie wystawy (**Kompilator znaczników**, link na dole strony):
-pokazuje zielone kropki w miejscach, które telefon rozpoznaje, i ocenę **dobry / średni / słaby**.
-Oddaj znacznik z oceną **dobry**. Obszary bez kropek dopracuj detalem.
+Strona **Dodaj pracę** (krok 5) pokazuje zielone kropki w miejscach, które telefon rozpoznaje,
+i ocenę **dobry / średni / słaby**. Oddaj znacznik z oceną **dobry**. Obszary bez kropek dopracuj detalem.
+Sam rysunek, bez modelu, sprawdzisz też szybko w **Kompilatorze znaczników** (link na dole strony wystawy).
 
 ## Krok 3. Model (`model.glb`)
 
@@ -145,16 +139,32 @@ Nie przesuwaj ani nie skaluj modelu po narysowaniu kwadratu.
 5. Papier **matowy**, najlepiej naklejony na sztywną płytę (forex, kapa) — znacznik musi być płaski.
    Połysk i odbicia lamp przeszkadzają w rozpoznawaniu.
 
-## Krok 5. Sprawdź swoją pracę na stronie
+## Krok 5. Dodaj pracę i oddaj paczkę
 
-Po dodaniu pracy przez prowadzącego:
+Otwórz **[Dodaj pracę](https://pablojumper.github.io/wystawa-ar/dodaj.html)** (link także na dole strony wystawy).
+Wszystko dzieje się w Twojej przeglądarce, nic nie jest nigdzie wysyłane.
 
-1. Na stronie wystawy przy swojej pracy kliknij **Podgląd 3D** — model stoi na swoim rzucie
-   i można go obracać (przeciąganie) i przybliżać (kółko myszy lub dwa palce).
-   Sprawdź skalę: kliknij **Z góry** i zaznacz **przezroczysty** — model musi
-   **dokładnie przykrywać ściany na rzucie**.
-2. Otwórz stronę na telefonie, kliknij **Otwórz AR**, zezwól na dostęp do aparatu
-   i skieruj go na wydruk z odległości ok. 30–60 cm.
+1. Wpisz tytuł, autora, opis i **bok kwadratu** w metrach. Nazwa folderu uzupełni się sama.
+2. Wybierz `model.glb` i `znacznik.png`.
+3. Przejrzyj listę **Sprawdzenie**: rozmiar pliku, liczba trójkątów, jednostki i położenie modelu względem kwadratu,
+   proporcje znacznika i jego ocena. Czerwone punkty popraw przed oddaniem.
+4. W **Podglądzie 3D** obróć model (przeciąganie) i przybliż (kółko myszy lub dwa palce).
+   Sprawdź skalę: kliknij **Z góry** i zaznacz **przezroczysty** — model musi **dokładnie przykrywać ściany na rzucie**.
+5. Kliknij **Pobierz paczkę ZIP** i oddaj ten plik prowadzącemu. Razem z wydrukiem.
+
+Gdy prowadzący doda pracę, pojawi się ona na stronie wystawy z przyciskami **Otwórz AR** i **Podgląd 3D**.
+
+## Krok 6. Sprawdź AR na telefonie
+
+1. Na stronie wystawy przy swojej pracy stuknij **Otwórz AR** (na komputerze zeskanuj kod QR) i zezwól na dostęp do aparatu.
+2. **iPhone:** stuknij raz ekran, gdy pojawi się prośba o dostęp do czujników ruchu. Dzięki żyroskopowi model
+   mniej drga i nie znika od razu, gdy na chwilę zgubisz kartkę.
+3. Skieruj aparat na wydruk z odległości ok. 30–60 cm, tak żeby cały rzut był w kadrze.
+   Gdy model się pojawi, możesz podejść bliżej — ćwiartki rzutu pozwalają śledzić kartkę z bliska.
+4. **Zatrzymaj** (przycisk na dole) zamraża obraz z kamery: wtedy model obrócisz palcem i przybliżysz dwoma palcami.
+   **Wznów** wraca do śledzenia.
+5. **Pełny ekran:** na Androidzie przycisk ⛶ w prawym górnym rogu. Na iPhonie: *Udostępnij → Do ekranu początkowego*,
+   potem otwórz pracę z nowej ikony. W poziomie podpis na dole sam się chowa.
 
 ### Coś nie działa?
 
@@ -172,19 +182,26 @@ Po dodaniu pracy przez prowadzącego:
 
 ## Dla prowadzącego: dodanie pracy na stronę
 
-1. Utwórz folder `prace/<nazwa>/` i wrzuć `model.glb` oraz `znacznik.png`.
-2. Otwórz `kompiluj.html` na stronie wystawy, wybierz `znacznik.png`
-   i zapisz pobrany plik jako `prace/<nazwa>/znacznik.mind`. Zostaw zaznaczone **ćwiartki rzutu** —
-   wtedy plik zawiera też 4 wycinki rzutu i model nie znika, gdy ktoś podejdzie blisko kartki.
-3. Dopisz pracę w `prace.json`: `szerokoscZnacznika` = bok kwadratu w metrach;
-   `srodekZnacznika` i `obrot` zostaw jako `[0, 0]` i `0`.
-4. Wyślij zmiany:
+Student oddaje paczkę ZIP ze strony **Dodaj pracę**. W środku jest folder `prace/<nazwa>/` z plikami
+`model.glb`, `znacznik.png`, `znacznik.mind` (z ćwiartkami) i `praca.json` (tytuł, autor, opis, bok kwadratu).
+
+1. Rozpakuj ZIP w głównym folderze repozytorium (powstanie `prace/<nazwa>/`).
+   Bez gita: na GitHubie **Add file → Upload files** i przeciągnij rozpakowany folder `prace`.
+2. W `prace.json` dopisz nazwę folderu do listy `"prace"`:
+   ```json
+   "prace": [
+     { "id": "tygrys", ... },
+     "kowalski-pawilon"
+   ]
    ```
-   git add -A
-   git commit -m "Dodano prace <nazwa>"
-   git push
-   ```
-5. Po około minucie otwórz **Podgląd 3D** nowej pracy i sprawdź skalę (**Z góry** + **przezroczysty**).
+   Kolejność na liście = kolejność na stronie. Starsze prace mogą zostać jako pełne wpisy
+   (`id`, `tytul`, `model`, `znacznik`, `mind`, `szerokoscZnacznika`, `srodekZnacznika`, `obrot`).
+3. Zatwierdź zmiany (commit / `git push`).
+4. Po około minucie otwórz **Podgląd 3D** nowej pracy i sprawdź skalę (**Z góry** + **przezroczysty**).
+
+Poprawki danych (literówka w tytule, inny bok kwadratu) robisz w `prace/<nazwa>/praca.json`.
+Jeśli środek kwadratu nie jest w 0,0 albo rzut jest obrócony, dopisz tam `"srodekZnacznika": [x, y]` (w metrach) lub `"obrot": stopnie`.
+Nowy `znacznik.mind` (np. po zmianie rysunku) skompilujesz w **Kompilatorze znaczników** — zostaw zaznaczone ćwiartki.
 
 ### Strojenie AR na telefonie (bez zmian w plikach)
 
@@ -193,15 +210,22 @@ Do adresu `ar.html?p=<nazwa>` można dopisać parametry:
 | Parametr | Domyślnie | Działanie |
 |---|---|---|
 | `&kamera=480` / `720` / `1080` | 720 | rozdzielczość kamery — wyższa ostrzejsza, ale wolniejsze śledzenie |
-| `&cf=0.0005` | 0.001 | mniejsza wartość = mniej drgań modelu |
-| `&beta=500` | 1000 | większa wartość = mniejsze opóźnienie przy szybkim ruchu |
 | `&gestosc=1` / `2` | 1.5 | gęstość renderowania modelu — mniejsza odciąża telefon i poprawia śledzenie |
+| `&fov=63` | 63 | kąt widzenia aparatu w stopniach (iPhone ok. 63°); zły kąt = model stoi krzywo |
 | `&zyro=0` | włączony | wyłącza fuzję z żyroskopem (do porównania) |
 | `&zaufanie=0.2` | 0.3 | z żyroskopem: mniejsza wartość = gładszy model, ale wolniej dochodzi na miejsce |
 | `&trzymaj=3` | 1.5 | z żyroskopem: ile sekund model zostaje po zgubieniu znacznika |
-| `&stats=1` | — | licznik klatek: renderowanie (lewy górny róg) i śledzenie (prawy górny róg) |
+| `&cf=0.0005` | 0.001 | **tylko bez żyroskopu:** mniejsza wartość = mniej drgań modelu |
+| `&beta=500` | 100 | **tylko bez żyroskopu:** większa wartość = mniejsze opóźnienie przy szybkim ruchu |
+| `&stats=1` | — | diagnostyka (opis niżej) |
 
-Np. `ar.html?p=tygrys&kamera=480&cf=0.0005`.
+Np. `ar.html?p=tygrys&kamera=480&stats=1`.
+
+**`&stats=1`** pokazuje licznik klatek renderowania (lewy górny róg) i pasek na dole: numer wersji `ar.js`
+(sprawdzisz, czy telefon nie trzyma starej wersji — Safari pamięta ją ok. 10 minut), klatki śledzenia na sekundę,
+numer śledzonego znacznika (0 = cały rzut, 1–4 = ćwiartki) i stan żyroskopu (ustalanie pionu, pochylenie kartki,
+odrzucone pomiary, ponowne rozpoznania). Przycisk **Zapisz dane (20 s)** nagrywa surowe pomiary trackera
+i żyroskopu do pliku JSON — przydaje się do analizy, gdy model zachowuje się dziwnie.
 
 Przycisk **Zatrzymaj** (pojawia się, gdy widać model) zamraża obraz z kamery; wtedy model można
 obracać palcem i przybliżać dwoma palcami. **Wznów** wraca do śledzenia. Gdy znajdziesz najlepsze ustawienia,
