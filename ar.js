@@ -4,7 +4,7 @@ import { FRAGMENTY, transformacjaFragmentu } from './wspolne.js';
 
 const THREE = AFRAME.THREE;
 // Zmieniaj przy każdej zmianie — widać ją w ar.html?...&stats=1, więc wiadomo, czy telefon nie trzyma starej wersji
-export const WERSJA = '2026-12-05f';
+export const WERSJA = '2026-12-05g';
 
 // Gęstość płótna: A-Frame renderuje w natywnej gęstości ekranu (na telefonie 3×, przycięte do 1920 px),
 // czyli kilka razy więcej pikseli, niż widać. Ograniczenie zostawia GPU dla trackera.
@@ -92,7 +92,13 @@ function korektaPochylenia(M, n, proporcja) {
   const ex = u.clone().multiplyScalar(cs).addScaledVector(v, sn);
   const ey = u.clone().multiplyScalar(-sn).addScaledVector(v, cs);
   const t = u.clone().multiplyScalar(cx).addScaledVector(v, cy).sub(n).multiplyScalar(odl);
-  return new THREE.Matrix4().makeBasis(ex.multiplyScalar(S), ey.multiplyScalar(S), n.clone().multiplyScalar(S)).setPosition(t);
+  const wynik = new THREE.Matrix4().makeBasis(ex.multiplyScalar(S), ey.multiplyScalar(S), n.clone().multiplyScalar(S)).setPosition(t);
+  // Zgodność z obrazem: o ile przesunęły się rogi znacznika (jako ułamek przekątnej znacznika na obrazie).
+  // Mało (< kilka %) — tracker miał dobry obraz, tylko złe pochylenie. Dużo — tracker zjechał na złą pozę.
+  const rogi = m.slice(0, 4).map(([x, y]) => [new THREE.Vector3(x, y, 0).applyMatrix4(M), new THREE.Vector3(x, y, 0).applyMatrix4(wynik)]);
+  const przekatna = rogi[0][0].angleTo(rogi[2][0]);
+  const blad = Math.max(...rogi.map(([a, b]) => a.angleTo(b))) / przekatna;
+  return { M: wynik, blad };
 }
 
 // Orientacja telefonu z czujników (deviceorientation, jak w DeviceOrientationControls z three.js).
@@ -105,7 +111,6 @@ function korektaPochylenia(M, n, proporcja) {
 class Zyroskop {
   constructor(wlaczony) {
     this.aktywny = false;      // przychodzą dane z czujników
-    this.niezgodny = false;    // czujniki nie zgadzają się z trackerem — fuzja wyłączona
     this.opoznienie = 60;      // ms — klatka z kamery względem czujników
     this.historia = [];        // { t, q }
     this.normalne = [];        // normalne kartki w świecie z kolejnych pomiarów
@@ -133,7 +138,7 @@ class Zyroskop {
     }
   }
 
-  get dziala() { return this.aktywny && !this.niezgodny; }
+  get dziala() { return this.aktywny && !!this.normalna; }
 
   orientacja(e) {
     const r = THREE.MathUtils.degToRad;
@@ -161,22 +166,26 @@ class Zyroskop {
   // Obrót punktów w układzie kamery między orientacjami qa → qb (punkt stały w świecie: p = q⁻¹·p_świat)
   static obrot(qa, qb) { return qb.clone().invert().multiply(qa); }
 
-  // Normalna kartki w świecie: mediana z ostatnich pomiarów. Kartka prawie pozioma (stół) → dokładnie pion.
-  // Duży rozrzut oznacza, że czujniki nie pasują do obrazu (np. inne osie w przeglądarce) → fuzja wyłączona.
+  // Normalna kartki w świecie. Zbieramy 30 pomiarów i ustalamy ją NA STAŁE (kartka leży nieruchomo):
+  // prawie pozioma → dokładnie pion (stół), inaczej mediana, o ile pomiary są zgodne (np. plansza na ścianie).
+  // Ustalona normalna nie podąża za trackerem — gdy ten „zjedzie” na złe pochylenie (w nagraniu z iPhone'a
+  // na kilka sekund o 40–60°), korekta to naprawia. Zerowana po zniknięciu modelu (zresetuj()).
   dodajNormalna(nSwiat) {
+    if (this.normalna) return;
     this.normalne.push(nSwiat);
-    if (this.normalne.length > 150) this.normalne.shift();
-    if (this.normalne.length < 15) return;
+    if (this.normalne.length < 30) return;
     const med = (k) => { const a = this.normalne.map((n) => n[k]).sort((x, y) => x - y); return a[a.length >> 1]; };
     const m = new THREE.Vector3(med('x'), med('y'), med('z')).normalize();
     const odch = this.normalne.map((n) => n.angleTo(m)).sort((x, y) => x - y);
     this.rozrzut = THREE.MathUtils.radToDeg(odch[odch.length >> 1]);
     const pion = new THREE.Vector3(0, 1, 0);
     this.pochylenie = THREE.MathUtils.radToDeg(m.angleTo(pion));
-    this.normalna = this.pochylenie < 15 ? pion : m;
-    if (this.rozrzut > 30) this.niezgodny = true;
-    else if (this.rozrzut < 20) this.niezgodny = false;
+    if (this.pochylenie < 20) this.normalna = pion;
+    else if (this.rozrzut < 10) this.normalna = m;
+    else this.normalne.shift();   // niezgodne pomiary (np. inne osie czujników) — czekamy dalej, bez fuzji
   }
+
+  zresetuj() { this.normalna = null; this.normalne = []; }
 }
 
 // Cały rzut + wycinki (FRAGMENTY) w jednym pliku .mind. Pod każdym znacznikiem stoi pusta kotwica;
@@ -200,6 +209,7 @@ AFRAME.registerComponent('ar-sterowanie', {
     this.poza = new THREE.Matrix4();
     this.widoczny = false;
     this.ostatniPomiar = 0;
+    this.odrzucone = 0; this.odrzuconeZRzedu = 0; this.ponowne = 0; this.przyjety = false;
     this.czasKlatki = 0;
     this.mRef = null; this.qRef = new THREE.Quaternion();
     this.nowyPomiar = this.kotwice.map(() => 0);   // czas odczytu klatki, z której pochodzi nowy pomiar (0 = brak)
@@ -246,25 +256,45 @@ AFRAME.registerComponent('ar-sterowanie', {
       let n = kx.cross(ky).normalize();
       if (zyro.aktywny) zyro.dodajNormalna(n.clone().applyQuaternion(qKlatki));
       // Z żyroskopem: pochylenie kartki z czujników zamiast z trackera
-      if (fuzja && zyro.normalna) n = zyro.normalna.clone().applyQuaternion(qKlatki.clone().invert());
+      if (fuzja) n = zyro.normalna.clone().applyQuaternion(qKlatki.clone().invert());
       // Zawsze sztywna poza: wygładzanie MindAR uśrednia elementy macierzy osobno, przez co model
       // bywa ścięty (osie znacznika nieprostopadłe, różna skala X i Y) — wygląda na przekrzywiony.
-      kotwica = korektaPochylenia(kotwica, n, h / w) || kotwica;
-      const pomiar = kotwica.multiply(this.fragment);
-      if (fuzja && this.widoczny && this.fuzjaPoprzednio) {
-        const przewidziana = this.mRef.clone().premultiply(new THREE.Matrix4().makeRotationFromQuaternion(Zyroskop.obrot(this.qRef, qKlatki)));
-        this.mRef = this.polacz(przewidziana, pomiar);
-      } else this.mRef = pomiar;
-      this.qRef = qKlatki;
-      this.ostatniPomiar = teraz;
+      const k = korektaPochylenia(kotwica, n, h / w);
+      if (k) kotwica = k.M;
+      // Tracker zjechał na pozę niezgodną z obrazem kartki przy prawdziwym pochyleniu — pomijamy pomiar,
+      // model prowadzi żyroskop; jeśli to trwa dłużej niż „trzymaj”, model znika i wszystko startuje od nowa.
+      const odrzucony = fuzja && (!k || k.blad > 0.1);
+      this.ostatniBlad = k ? k.blad : 1;
+      if (odrzucony) {
+        this.odrzucone++;
+        // Kilka odrzuconych z rzędu: tracker utknął w złej pozie — każemy MindAR rozpoznać znacznik od nowa
+        if (++this.odrzuconeZRzedu >= 8) { st[akt].isTracking = false; this.odrzuconeZRzedu = 0; this.ponowne++; }
+        // Także świeżo rozpoznany znacznik przez 3 s mówi co innego — to raczej kartkę przestawiono
+        // (albo pion ustalono źle): ustalamy pochylenie od nowa
+        if (teraz - this.ostatniPomiar > 3000) { zyro.zresetuj(); this.odrzuconeZRzedu = 0; }
+      } else {
+        this.odrzuconeZRzedu = 0;
+        const pomiar = kotwica.multiply(this.fragment);
+        if (fuzja && this.widoczny && this.fuzjaPoprzednio) {
+          const przewidziana = this.mRef.clone().premultiply(new THREE.Matrix4().makeRotationFromQuaternion(Zyroskop.obrot(this.qRef, qKlatki)));
+          this.mRef = this.polacz(przewidziana, pomiar);
+        } else this.mRef = pomiar;
+        this.qRef = qKlatki;
+        this.ostatniPomiar = teraz;
+        this.przyjety = true;
+      }
     }
     this.fuzjaPoprzednio = fuzja;
 
     // Widoczność: z żyroskopem model zostaje jeszcze „trzymaj” s po zgubieniu; bez niego — jak w MindAR
+    const przyjety = this.przyjety; this.przyjety = false;
     const widoczny = this.mRef && (fuzja
-      ? sledzony || (this.widoczny && teraz - this.ostatniPomiar < this.data.trzymaj * 1000)
+      ? (this.widoczny || przyjety) && teraz - this.ostatniPomiar < this.data.trzymaj * 1000
       : akt !== -1);
-    this.widoczny = !!widoczny && (this.widoczny || !!czasPomiaru);
+    const byl = this.widoczny;
+    this.widoczny = !!widoczny && (this.widoczny || przyjety);
+    // Model zniknął, bo znacznik zgubiony (nie przez odrzucanie złych póz) — pochylenie kartki ustalimy od nowa
+    if (byl && !this.widoczny && akt === -1) zyro.zresetuj();
     if (this.widoczny) {
       if (fuzja) {
         // Model przesunięty o obrót telefonu od ostatniego pomiaru — z tym samym opóźnieniem co obraz kamery
@@ -415,8 +445,9 @@ AFRAME.registerComponent('licznik-sledzenia', {
         if (d.type === 'processDone' && ++n && performance.now() - t0 > 1000) {
           const st = c.trackingStates.findIndex((s) => s.isTracking);
           const z = this.el.components['ar-sterowanie'].zyro;
-          const zt = !z.aktywny ? 'brak' : !z.normalna ? `zbieranie ${z.normalne.length}/15`
-            : `${z.niezgodny ? 'WYŁ., ' : ''}rozrzut ${z.rozrzut.toFixed(0)}°, kartka ${z.pochylenie < 15 ? 'pozioma' : `pochylona ${z.pochylenie.toFixed(0)}°`}`;
+          const k = this.el.components['ar-sterowanie'];
+          const zt = !z.aktywny ? 'brak' : !z.normalna ? `ustalanie pionu ${z.normalne.length}/30`
+            : `kartka ${z.pochylenie < 20 ? 'pozioma' : `pochylona ${z.pochylenie.toFixed(0)}°`}, odrzucone ${k.odrzucone}, ponowne rozpoznania ${k.ponowne}, błąd ${(100 * (k.ostatniBlad || 0)).toFixed(0)}%`;
           el.textContent = `v${WERSJA} · śledzenie: ${(n * 1000 / (performance.now() - t0)).toFixed(1)} kl/s · znacznik: ${st === -1 ? '—' : st} · żyro: ${zt}`;
           n = 0; t0 = performance.now();
         }
@@ -445,7 +476,7 @@ AFRAME.registerComponent('licznik-sledzenia', {
         if (s > 0) return;
         clearInterval(odlicz);
         const d = window.DIAG; window.DIAG = null;
-        const z = k.zyro; d.kalibracja = { rozrzut: z.rozrzut, pochylenie: z.pochylenie, niezgodny: z.niezgodny, fov: window.AR && window.AR.fovKamery };
+        const z = k.zyro; d.kalibracja = { rozrzut: z.rozrzut, pochylenie: z.pochylenie, normalna: z.normalna && z.normalna.toArray(), odrzucone: k.odrzucone, ponowne: k.ponowne, fov: window.AR && window.AR.fovKamery };
         const plik = new File([JSON.stringify(d)], `diagnostyka-${Date.now()}.json`, { type: 'application/json' });
         // Udostępnianie wymaga świeżego stuknięcia, więc drugi przycisk
         b.textContent = 'Gotowe — stuknij, aby wysłać plik';
