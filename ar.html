@@ -26,6 +26,7 @@
         klatkiDoPokazania: u.klatkiDoPokazania, klatkiDoUkrycia: u.klatkiDoUkrycia,
         slonceKierunek: u.slonceKierunek, slonceJasnosc: u.slonceJasnosc, swiatloOtoczenia: u.swiatloOtoczenia,
         gestosc: liczba('gestosc'), stats: q.has('stats'),
+        zyroskop: q.has('zyro') ? q.get('zyro') !== '0' : u.zyroskop, zaufanie: liczba('zaufanie'), trzymaj: liczba('trzymaj'),
       };
     })();
 
@@ -116,8 +117,8 @@
       document.body.insertAdjacentHTML('beforeend', `
         <a-scene mindar-image="imageTargetSrc: ${praca.mind}; filterMinCF: ${ar.cf}; filterBeta: ${ar.beta}; warmupTolerance: ${ar.klatkiDoPokazania}; missTolerance: ${ar.klatkiDoUkrycia}"
                  renderer="colorManagement: true; antialias: false; maxCanvasWidth: -1; maxCanvasHeight: -1"
-                 gestosc-ekranu="${ar.gestosc}" ar-sterowanie="model: #model" ${ar.stats ? 'stats licznik-sledzenia' : ''}
-                 color-space="sRGB" vr-mode-ui="enabled: false"
+                 gestosc-ekranu="${ar.gestosc}" ar-sterowanie="model: #model; zyroskop: ${ar.zyroskop}; zaufanie: ${ar.zaufanie}; trzymaj: ${ar.trzymaj}" ${ar.stats ? 'stats licznik-sledzenia' : ''}
+                 color-space="sRGB" vr-mode-ui="enabled: false" xr-mode-ui="enabled: false"
                  device-orientation-permission-ui="enabled: false"
                  light="defaultLightsEnabled: false" ${DEKODERY}>
           <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>

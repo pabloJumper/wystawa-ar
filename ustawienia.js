@@ -5,6 +5,7 @@
 //  Do testów na telefonie bez zmiany pliku można dopisać do adresu:
 //    ar.html?p=tygrys&cf=0.0001&beta=100&kamera=1080&gestosc=1
 //  Licznik klatek (renderowanie i śledzenie) do porównań: ar.html?p=tygrys&stats=1
+//  Porównanie bez żyroskopu: ar.html?p=tygrys&zyro=0   (też &zaufanie=0.2&trzymaj=3)
 //  Wartości z adresu mają pierwszeństwo przed tymi poniżej.
 // =====================================================================
 
@@ -34,6 +35,20 @@ window.USTAWIENIA_AR = {
   //   Większa = mniejsze opóźnienie, ale przepuszcza drgania.
   //   Domyślnie w MindAR: 1000    Przykłady: 100, 10
   beta: 100,
+
+  // ---------- ŻYROSKOP ----------
+  // Fuzja z żyroskopem telefonu: obrót telefonu bierzemy z czujników (szybko i gładko),
+  // a tracker tylko poprawia pozycję. Mniej drgań, a po zgubieniu znacznika (np. pod ostrym
+  // kątem) model przez chwilę trzyma się kartki. Na iPhonie trzeba raz stuknąć ekran (zgoda na czujniki).
+  zyroskop: true,
+
+  // Jak mocno każdy pomiar trackera poprawia pozycję modelu (0.05–1).
+  //   Mniejsze = gładziej, ale model wolniej dochodzi na miejsce przy przesuwaniu telefonu.
+  //   1 = bez wygładzania (jak bez żyroskopu).
+  zaufanie: 0.3,
+
+  // Ile sekund model zostaje po zgubieniu znacznika (tylko z żyroskopem).
+  trzymaj: 1.5,
 
   // ---------- POJAWIANIE SIĘ / ZNIKANIE MODELU ----------
   // Ile kolejnych klatek znacznik musi być widoczny, zanim pojawi się model.

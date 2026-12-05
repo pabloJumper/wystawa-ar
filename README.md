@@ -196,6 +196,9 @@ Do adresu `ar.html?p=<nazwa>` można dopisać parametry:
 | `&cf=0.0005` | 0.001 | mniejsza wartość = mniej drgań modelu |
 | `&beta=500` | 1000 | większa wartość = mniejsze opóźnienie przy szybkim ruchu |
 | `&gestosc=1` / `2` | 1.5 | gęstość renderowania modelu — mniejsza odciąża telefon i poprawia śledzenie |
+| `&zyro=0` | włączony | wyłącza fuzję z żyroskopem (do porównania) |
+| `&zaufanie=0.2` | 0.3 | z żyroskopem: mniejsza wartość = gładszy model, ale wolniej dochodzi na miejsce |
+| `&trzymaj=3` | 1.5 | z żyroskopem: ile sekund model zostaje po zgubieniu znacznika |
 | `&stats=1` | — | licznik klatek: renderowanie (lewy górny róg) i śledzenie (prawy górny róg) |
 
 Np. `ar.html?p=tygrys&kamera=480&cf=0.0005`.

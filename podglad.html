@@ -134,7 +134,7 @@
     const grubosc = 0.02;                            // grubość podstawki (w szerokościach znacznika)
 
     document.body.insertAdjacentHTML('beforeend', `
-      <a-scene renderer="colorManagement: true; antialias: true" vr-mode-ui="enabled: false"
+      <a-scene renderer="colorManagement: true; antialias: true" vr-mode-ui="enabled: false" xr-mode-ui="enabled: false"
                light="defaultLightsEnabled: false" shadow="type: pcfsoft" background="color: #e9e7e2" ${DEKODERY}>
         <a-assets><img id="znacznik" src="${praca.znacznik}"></a-assets>
         <a-entity id="kamera" camera look-controls="enabled: false" wasd-controls="enabled: false" orbita></a-entity>

@@ -35,11 +35,59 @@ AFRAME.registerComponent('lekkie-materialy', {
   },
 });
 
+// Orientacja telefonu z czujników (deviceorientation, jak w DeviceOrientationControls z three.js).
+// delta() zwraca obrót świata widziany z kamery od poprzedniej klatki — model „trzyma się” kartki,
+// gdy tracker nie nadąża albo zgubi znacznik (np. pod ostrym kątem).
+class Zyroskop {
+  constructor(wlaczony) {
+    this.aktywny = false;
+    this.q = new THREE.Quaternion(); this.poprzedni = null; this.zdarzenie = null;
+    if (!wlaczony || !window.DeviceOrientationEvent) return;
+    window.addEventListener('deviceorientation', (e) => {
+      if (e.alpha === null || e.beta === null) return;
+      this.zdarzenie = e;
+      if (!this.aktywny) { this.aktywny = true; document.getElementById('zgoda-zyro')?.remove(); }
+    });
+    // iPhone (a nowsze przeglądarki też) pytają o zgodę na czujniki — można o nią poprosić tylko po stuknięciu
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const popros = () => DeviceOrientationEvent.requestPermission().catch(() => {});
+      popros();
+      window.addEventListener('pointerup', popros, { once: true });
+      setTimeout(() => {
+        if (this.aktywny || document.getElementById('zgoda-zyro')) return;
+        document.getElementById('info')?.insertAdjacentHTML('beforeend',
+          '<span class="wskazowka" id="zgoda-zyro">Stuknij ekran, aby model stabilniej trzymał się kartki (zgoda na czujniki ruchu).</span>');
+      }, 1500);
+    }
+  }
+  orientacja(e) {
+    const r = THREE.MathUtils.degToRad;
+    const ekran = r((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r(e.beta), r(e.alpha), -r(e.gamma), 'YXZ'));
+    q.multiply(new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));          // kamera patrzy z tyłu telefonu
+    q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -ekran));
+    return q;
+  }
+  delta() {
+    if (!this.aktywny) return null;
+    const teraz = this.orientacja(this.zdarzenie);
+    const pop = this.poprzedni || teraz;
+    this.poprzedni = teraz;
+    // punkt stały w świecie: p_kamera = q⁻¹ · p_świat  →  p_teraz = q_teraz⁻¹ · q_pop · p_pop
+    return new THREE.Matrix4().makeRotationFromQuaternion(teraz.clone().invert().multiply(pop));
+  }
+}
+
 // Cały rzut + wycinki (FRAGMENTY) w jednym pliku .mind. Pod każdym znacznikiem stoi pusta kotwica;
-// jeden wspólny model przenosimy do kotwicy, która jest właśnie śledzona.
+// jeden wspólny model ustawiamy według kotwicy, która jest właśnie śledzona.
 // Do tego zamrażanie obrazu i oglądanie modelu palcami.
 AFRAME.registerComponent('ar-sterowanie', {
-  schema: { model: { type: 'selector' } },
+  schema: {
+    model: { type: 'selector' },
+    zyroskop: { default: true },   // fuzja z żyroskopem
+    zaufanie: { default: 0.3 },    // 0–1: jak mocno każdy pomiar trackera poprawia pozycję (mniej = gładziej)
+    trzymaj: { default: 1.5 },     // sekundy: jak długo model zostaje po zgubieniu znacznika (tylko z żyroskopem)
+  },
 
   init() {
     this.aktywny = -1;
@@ -47,6 +95,13 @@ AFRAME.registerComponent('ar-sterowanie', {
     this.kotwice = [...this.el.querySelectorAll('[mindar-image-target]')];
     this.modelObj = this.data.model.object3D;
     this.modelObj.visible = false;
+    this.modelObj.matrixAutoUpdate = false;
+    this.poza = new THREE.Matrix4();
+    this.widoczny = false;
+    this.ostatniPomiar = 0;
+    this.nowyPomiar = this.kotwice.map(() => false);
+    this.kotwice.forEach((k, i) => k.addEventListener('targetUpdate', () => (this.nowyPomiar[i] = true)));
+    this.zyro = new Zyroskop(this.data.zyroskop);
     this.przycisk = document.getElementById('zatrzymaj');
     this.pomoc = document.getElementById('pomoc-gesty');
     this.przycisk.onclick = () => (this.zamrozone ? this.wznow() : this.zamroz());
@@ -55,36 +110,75 @@ AFRAME.registerComponent('ar-sterowanie', {
 
   mindar() { return this.el.systems['mindar-image-system']; },
 
-  // Który znacznik pokazuje model: najpierw ten, który jest naprawdę śledzony w tej klatce,
+  // Który znacznik prowadzi model: najpierw ten, który jest naprawdę śledzony w tej klatce,
   // potem ten, który jeszcze „trzyma” model po chwilowej utracie (klatkiDoUkrycia).
-  tick() {
+  // Pozycję modelu liczymy sami (fuzja z żyroskopem), więc model nie siedzi w kotwicy, tylko obok niej.
+  tick(t) {
     if (this.zamrozone) return;
-    const c = this.mindar().controller;
+    const sys = this.mindar(), c = sys.controller;
     const st = c && c.trackingStates;
     if (!st) return;
     let akt = st.findIndex((s) => s.showing && s.isTracking);
     if (akt === -1) akt = st[this.aktywny] && st[this.aktywny].showing ? this.aktywny : st.findIndex((s) => s.showing);
-    if (akt !== this.aktywny) this.przenies(akt, c);
-    this.przycisk.hidden = akt === -1;
+    if (akt !== -1 && akt !== this.aktywny) this.fragment = this.macierzFragmentu(akt, c);
+    if (akt !== -1) this.aktywny = akt;
+
+    const sledzony = akt !== -1 && st[akt].isTracking;
+    const nowyPomiar = sledzony && this.nowyPomiar[akt];
+    this.nowyPomiar.fill(false);
+    const R = this.zyro.delta();             // obrót telefonu od poprzedniej klatki (null = brak żyroskopu)
+
+    if (nowyPomiar) {
+      const pomiar = this.kotwice[akt].object3D.matrix.clone().multiply(this.fragment);
+      if (!this.widoczny || !R) this.poza.copy(pomiar);
+      else this.poza.premultiply(R), this.polacz(this.poza, pomiar);
+      this.ostatniPomiar = t;
+    } else if (this.widoczny && R) {
+      this.poza.premultiply(R);              // brak nowego pomiaru: model trzyma się kartki dzięki żyroskopowi
+    } else if (this.widoczny && akt !== -1) {
+      this.poza.copy(this.kotwice[akt].object3D.matrix).multiply(this.fragment); // bez żyroskopu: jak dotąd
+    }
+
+    // Ukrywanie: z żyroskopem po czasie trzymaniaPoZgubieniu, bez niego — jak MindAR (klatkiDoUkrycia)
+    const widoczny = this.zyro.aktywny
+      ? (sledzony || (this.widoczny && t - this.ostatniPomiar < this.data.trzymaj * 1000))
+      : akt !== -1;
+    if (widoczny && !this.widoczny && !nowyPomiar) { /* czekamy na pierwszy pomiar */ }
+    else this.widoczny = widoczny;
+    this.ustawModel();
+    if (this.widoczny) sys.ui.hideScanning(); else if (akt === -1) sys.ui.showScanning();
+    this.przycisk.hidden = !this.widoczny;
   },
 
-  przenies(i, controller) {
-    this.aktywny = i;
-    if (i === -1) { this.modelObj.visible = false; return; }
+  ustawModel() {
+    this.modelObj.visible = this.widoczny;
+    this.modelObj.matrix.copy(this.poza);
+    this.modelObj.matrixWorldNeedsUpdate = true;
+  },
+
+  // Filtr komplementarny: żyroskop daje szybki, gładki obrót, tracker poprawia go powoli.
+  // Mały błąd (drgania) → mała poprawka; duży (np. pierwszy pomiar po zgubieniu) → od razu pomiar.
+  polacz(poza, pomiar) {
+    const p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), s1 = new THREE.Vector3();
+    const p2 = new THREE.Vector3(), q2 = new THREE.Quaternion(), s2 = new THREE.Vector3();
+    poza.decompose(p1, q1, s1); pomiar.decompose(p2, q2, s2);
+    const blad = Math.max(p1.distanceTo(p2) / p2.length(), q1.angleTo(q2) / 0.5);
+    const a = Math.min(1, this.data.zaufanie + blad * 2);
+    p1.lerp(p2, a); q1.slerp(q2, a); s1.lerp(s2, a);
+    poza.compose(p1, q1, s1);
+  },
+
+  macierzFragmentu(i, controller) {
     const [w0, h0] = controller.markerDimensions[0];
     const t = transformacjaFragmentu(FRAGMENTY[i] || FRAGMENTY[0], h0 / w0);
-    this.modelObj.position.set(t.x, t.y, 0);
-    this.modelObj.scale.setScalar(t.skala);
-    this.kotwice[i].object3D.add(this.modelObj);
-    this.modelObj.visible = true;
+    return new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, 0), new THREE.Quaternion(), new THREE.Vector3(t.skala, t.skala, t.skala));
   },
 
   zamroz() {
-    if (this.aktywny === -1) return;
-    this.mindar().pause();                 // zatrzymuje wideo i śledzenie; kotwica zostaje w ostatniej pozycji
+    if (!this.widoczny) return;
+    this.mindar().pause();                 // zatrzymuje wideo i śledzenie; model zostaje w ostatniej pozycji
     this.zamrozone = true;
-    this.kotwica = this.kotwice[this.aktywny].object3D;
-    this.m0 = this.kotwica.matrix.clone();
+    this.m0 = this.poza.clone();
     this.az = 0; this.nachylenie = 0; this.zoom = 1;
     this.przycisk.textContent = 'Wznów';
     this.przycisk.disabled = true; setTimeout(() => (this.przycisk.disabled = false), 500); // podwójne stuknięcie psuje pętlę MindAR
@@ -97,7 +191,8 @@ AFRAME.registerComponent('ar-sterowanie', {
     this.wskazniki.clear();
     // Ukryj kotwice: MindAR po wznowieniu zaczyna wyszukiwanie od nowa i sam ich nie wyzeruje.
     this.kotwice.forEach((k) => k.components['mindar-image-target'].updateWorldMatrix(null));
-    this.przenies(-1);
+    this.widoczny = false; this.aktywny = -1;
+    this.ustawModel();
     this.przycisk.textContent = 'Zatrzymaj';
     this.przycisk.disabled = true; setTimeout(() => (this.przycisk.disabled = false), 500);
     this.pomoc.hidden = true;
@@ -117,7 +212,8 @@ AFRAME.registerComponent('ar-sterowanie', {
     m.premultiply(przechyl);
     // Przybliżenie: przesuwamy model wzdłuż promienia do kamery — środek zostaje w tym samym miejscu ekranu.
     m.elements[12] /= this.zoom; m.elements[13] /= this.zoom; m.elements[14] /= this.zoom;
-    this.kotwica.matrix.copy(m);
+    this.modelObj.matrix.copy(m);
+    this.modelObj.matrixWorldNeedsUpdate = true;
   },
 
   gesty() {
