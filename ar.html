@@ -21,10 +21,11 @@
     (() => {
       const u = window.USTAWIENIA_AR, q = new URLSearchParams(location.search);
       const liczba = (nazwa) => { const v = parseFloat(q.get(nazwa)); return Number.isFinite(v) ? v : u[nazwa]; };
+      const liczba2 = (wAdresie, wUstawieniach) => { const v = parseFloat(q.get(wAdresie)); return Number.isFinite(v) ? v : u[wUstawieniach]; };
       window.AR = {
         kamera: liczba('kamera'), autofokus: u.autofokus, cf: liczba('cf'), beta: liczba('beta'),
         klatkiDoPokazania: u.klatkiDoPokazania, klatkiDoUkrycia: u.klatkiDoUkrycia,
-        slonceKierunek: u.slonceKierunek, slonceJasnosc: u.slonceJasnosc, swiatloOtoczenia: u.swiatloOtoczenia,
+        slonceKierunek: u.slonceKierunek, slonceJasnosc: liczba2('slonce', 'slonceJasnosc'), swiatloOtoczenia: liczba2('otoczenie', 'swiatloOtoczenia'), ekspozycja: liczba2('ekspozycja', 'ekspozycja'),
         gestosc: liczba('gestosc'), stats: q.has('stats'),
         zyroskop: q.has('zyro') ? q.get('zyro') !== '0' : u.zyroskop, zaufanie: liczba('zaufanie'), trzymaj: liczba('trzymaj'), fovKamery: q.has('fov') ? parseFloat(q.get('fov')) : u.fovKamery,
       };
@@ -83,7 +84,8 @@
   <div id="pomoc-gesty" hidden>Przeciągnij, aby obrócić · dwa palce, aby przybliżyć</div>
   <script type="module">
     import { wczytajPrace, znajdzPrace, htmlModelu, DEKODERY, FRAGMENTY } from './wspolne.js';
-    import './ar.js?v=2026-12-05g';  // ?v= wymusza pobranie nowej wersji (zmieniaj razem z WERSJA w ar.js)
+    import './swiatlo.js?v=2026-12-10a';
+    import './ar.js?v=2026-12-10a';  // ?v= wymusza pobranie nowej wersji (zmieniaj razem z WERSJA w ar.js)
 
     const info = document.getElementById('info');
     // Przycisk Zatrzymaj zawsze tuż nad podpisem, niezależnie od jego wysokości
@@ -116,14 +118,15 @@
 
       document.body.insertAdjacentHTML('beforeend', `
         <a-scene mindar-image="imageTargetSrc: ${praca.mind}; filterMinCF: ${ar.cf}; filterBeta: ${ar.beta}; warmupTolerance: ${ar.klatkiDoPokazania}; missTolerance: ${ar.klatkiDoUkrycia}"
-                 renderer="colorManagement: true; antialias: false; maxCanvasWidth: -1; maxCanvasHeight: -1"
+                 renderer="colorManagement: true; antialias: false; maxCanvasWidth: -1; maxCanvasHeight: -1; toneMapping: ACESFilmic; exposure: ${ar.ekspozycja}"
+                 otoczenie="jasnosc: ${ar.swiatloOtoczenia}; gora: y"
                  gestosc-ekranu="${ar.gestosc}" ar-sterowanie="model: #model; zyroskop: ${ar.zyroskop}; zaufanie: ${ar.zaufanie}; trzymaj: ${ar.trzymaj}" ${ar.stats ? 'stats licznik-sledzenia' : ''}
                  color-space="sRGB" vr-mode-ui="enabled: false" xr-mode-ui="enabled: false"
                  device-orientation-permission-ui="enabled: false"
                  light="defaultLightsEnabled: false" ${DEKODERY}>
           <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-          <!-- Światła poza znacznikiem: stałe względem telefonu, model obraca się pod nimi razem z kartką -->
-          <a-entity light="type: ambient; intensity: ${ar.swiatloOtoczenia}"></a-entity>
+          <!-- Światła poza znacznikiem: stałe względem telefonu, model obraca się pod nimi razem z kartką.
+               Miękkie światło otoczenia daje mapa otoczenia (swiatlo.js, atrybut otoczenie na a-scene). -->
           <a-entity light="type: directional; intensity: ${ar.slonceJasnosc}" position="${ar.slonceKierunek.join(' ')}"></a-entity>
           <!-- Kotwice: 0 = cały rzut, dalej wycinki (wspolne.js → FRAGMENTY). Starsze pliki .mind mają tylko 0. -->
           ${FRAGMENTY.map((_, i) => `<a-entity mindar-image-target="targetIndex: ${i}"></a-entity>`).join('')}

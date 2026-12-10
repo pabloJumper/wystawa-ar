@@ -72,10 +72,6 @@ export function htmlModelu(praca, extra = '') {
 // Zwykłe, nieskompresowane modele działają bez zmian.
 export const DEKODERY = 'gltf-model="dracoDecoderPath: https://www.gstatic.com/draco/versioned/decoders/1.5.6/"';
 
-export const SWIATLA = `
-  <a-entity light="type: hemisphere; color: #ffffff; groundColor: #8a7f70; intensity: 1.2"></a-entity>
-  <a-entity light="type: directional; intensity: 1.6" position="0.6 -0.8 1.5"></a-entity>`;
-
 /*
   FRAGMENTY ZNACZNIKA — jeden plik .mind zawiera cały rzut i jego wycinki.
   Z daleka śledzony jest cały rzut, z bliska (gdy rzut nie mieści się w kadrze) przejmuje wycinek.

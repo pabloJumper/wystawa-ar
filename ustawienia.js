@@ -6,6 +6,7 @@
 //    ar.html?p=tygrys&cf=0.0001&beta=100&kamera=1080&gestosc=1
 //  Licznik klatek (renderowanie i śledzenie) do porównań: ar.html?p=tygrys&stats=1
 //  Porównanie bez żyroskopu: ar.html?p=tygrys&zyro=0   (też &zaufanie=0.2&trzymaj=3)
+//  Próby oświetlenia: ar.html?p=tygrys&slonce=1&otoczenie=1&ekspozycja=0.85
 //  Wartości z adresu mają pierwszeństwo przed tymi poniżej.
 // =====================================================================
 
@@ -77,9 +78,15 @@ window.USTAWIENIA_AR = {
   slonceKierunek: [-1, 1.5, 1],
 
   // Jasność słońca. Większa = mocniejszy kontrast jasnych i ciemnych ścian.
-  slonceJasnosc: 1.6,
+  // (do 2026-12-10 było 1.6 — za ostro, jasne dachy się przepalały)
+  slonceJasnosc: 1,
 
-  // Światło otoczenia (równe ze wszystkich stron) — rozjaśnia strony w cieniu.
-  //   0 = czarne cienie, 1 = prawie bez cieni
-  swiatloOtoczenia: 0.7,
+  // Światło otoczenia: miękka mapa otoczenia (jasne niebo z góry, ciemniejsza ziemia z dołu),
+  // rozjaśnia strony w cieniu bez ostrych odblasków.
+  //   0 = czarne cienie, 1 = łagodne cienie, 1.5 = prawie bez cieni
+  swiatloOtoczenia: 1,
+
+  // Ekspozycja całego obrazu modelu (tone mapping ACES). Mniejsza = ciemniej, mniej przepaleń.
+  //   0.85 = domyślnie, 1 = jaśniej, 0.7 = ciemniej
+  ekspozycja: 0.85,
 };
