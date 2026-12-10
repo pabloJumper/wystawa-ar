@@ -2,6 +2,7 @@
 // Używany przez podglad.html (prace z wystawy) i dodaj.html (sprawdzenie pracy przed oddaniem).
 // Wymaga wcześniej wczytanego A-Frame (aframe.min.js).
 import { htmlModelu, DEKODERY } from './wspolne.js';
+import './swiatlo.js';
 
 // Półprzezroczystość modelu — do sprawdzenia, czy ściany pokrywają się z rzutem
 if (!AFRAME.components.przezroczystosc) AFRAME.registerComponent('przezroczystosc', {
@@ -103,12 +104,12 @@ export async function pokazPodglad(praca, { kontener = document.body, osadzona =
   const grubosc = 0.02;                            // grubość podstawki (w szerokościach znacznika)
 
   kontener.insertAdjacentHTML('beforeend', `
-    <a-scene ${osadzona ? 'embedded' : ''} renderer="colorManagement: true; antialias: true" vr-mode-ui="enabled: false" xr-mode-ui="enabled: false"
+    <a-scene ${osadzona ? 'embedded' : ''} renderer="colorManagement: true; antialias: true; toneMapping: ACESFilmic; exposure: 0.85" otoczenie="jasnosc: 1; gora: z" vr-mode-ui="enabled: false" xr-mode-ui="enabled: false"
              loading-screen="enabled: false" light="defaultLightsEnabled: false" shadow="type: pcfsoft" background="color: #e9e7e2" ${DEKODERY}>
       <a-entity camera look-controls="enabled: false" wasd-controls="enabled: false" orbita></a-entity>
 
-      <a-entity light="type: hemisphere; color: #ffffff; groundColor: #8a7f70; intensity: 1.1" position="0 0 1"></a-entity>
-      <a-entity light="type: directional; intensity: 1.6; castShadow: true; shadowMapWidth: 2048; shadowMapHeight: 2048;
+      <!-- Miękkie światło z mapy otoczenia (swiatlo.js) + łagodne słońce rzucające cień -->
+      <a-entity light="type: directional; intensity: 1; castShadow: true; shadowMapWidth: 2048; shadowMapHeight: 2048;
                        shadowCameraLeft: -0.8; shadowCameraRight: 0.8; shadowCameraTop: 0.8; shadowCameraBottom: -0.8;
                        shadowCameraNear: 0.1; shadowCameraFar: 5; shadowBias: -0.0005"
                 position="0.6 -0.8 1.5"></a-entity>
