@@ -5,5 +5,6 @@
   "model": "model.glb",
   "znacznik": "znacznik.png",
   "mind": "znacznik.mind",
-  "szerokoscZnacznika": 50
+  "szerokoscZnacznika": 50,
+  "srodekZnacznika": [-1.5, 1.6]
 }
